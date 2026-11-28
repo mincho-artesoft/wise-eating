@@ -107,6 +107,20 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  /**
+   * The floor for the time the microphone has been on, prorated to the second:
+   * it is what makes the balance go down live, even in a silent conversation.
+   */
+  private floorMilli(startedAt: Date, at: Date) {
+    const ms = Math.min(Math.max(0, at.getTime() - startedAt.getTime()), config.voiceSessionMaxMinutes * 60_000);
+    return BigInt(Math.ceil((ms / 60_000) * config.voiceFloorCreditsPerMinute * 1000));
+  }
+
+  private expired(session: { status: RealtimeSessionStatus; startedAt: Date }) {
+    const ageMinutes = (Date.now() - session.startedAt.getTime()) / 60_000;
+    return session.status !== RealtimeSessionStatus.ACTIVE || ageMinutes > config.voiceSessionMaxMinutes;
+  }
+
   /** Records one usage report from the app (idempotent per event id). */
   async recordUsage(
     device: Device,
@@ -115,8 +129,7 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
   ) {
     const session = await this.prisma.realtimeSession.findFirst({ where: { id: sessionId, deviceId: device.id } });
     if (!session) throw new NotFoundException('Unknown voice session.');
-    const ageMinutes = (Date.now() - session.startedAt.getTime()) / 60_000;
-    if (session.status !== RealtimeSessionStatus.ACTIVE || ageMinutes > config.voiceSessionMaxMinutes) {
+    if (this.expired(session)) {
       return { insufficientCredits: true, ended: true, wallet: await this.wallet.view(device.id) };
     }
     const model = event.kind === 'transcription' ? config.transcriptionModel : session.model;
@@ -124,11 +137,18 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
     const charge = chargeMilliForCost(cost);
     const key = `rt:${session.id}:${event.kind}:${event.eventId}`;
     const t = breakdown(event.usage);
+    const now = new Date();
 
     const result = await this.wallet.serializable(async (tx) => {
       const existing = await tx.usageEvent.findUnique({ where: { idempotencyKey: key } });
       if (existing) return { duplicate: true, insufficient: false };
-      const debit = await this.wallet.debit(device.id, charge, key, { sessionId, kind: event.kind }, tx);
+      const fresh = await tx.realtimeSession.findUniqueOrThrow({ where: { id: session.id } });
+      const usageMilli = fresh.usageMilli + charge;
+      const floor = this.floorMilli(fresh.startedAt, now);
+      // The session costs the larger of its usage and its floor; debit what is still owed.
+      const target = usageMilli > floor ? usageMilli : floor;
+      const owed = target > fresh.chargedMilli ? target - fresh.chargedMilli : 0n;
+      const debit = await this.wallet.debit(device.id, owed, key, { sessionId, kind: event.kind }, tx);
       await tx.usageEvent.create({
         data: {
           deviceId: device.id,
@@ -147,61 +167,110 @@ export class RealtimeService implements OnModuleInit, OnModuleDestroy {
           idempotencyKey: key,
         },
       });
-      await tx.realtimeSession.update({ where: { id: session.id }, data: { chargedMilli: { increment: debit.chargedMilli } } });
+      await tx.realtimeSession.update({
+        where: { id: session.id },
+        data: { usageMilli, chargedMilli: { increment: debit.chargedMilli }, lastTickAt: now },
+      });
       return { duplicate: false, insufficient: debit.insufficient };
     });
     return { insufficientCredits: result.insufficient, ended: false, wallet: await this.wallet.view(device.id) };
   }
 
-  /** Ends a session and charges the per-minute floor where reported usage was lower. */
-  async end(device: Device, sessionId: string) {
+  /**
+   * Heartbeat while the microphone is on: debits the floor for the time so far,
+   * so the balance in the app goes down while the person is talking (or silent).
+   */
+  async tick(device: Device, sessionId: string) {
+    const session = await this.prisma.realtimeSession.findFirst({ where: { id: sessionId, deviceId: device.id } });
+    if (!session) throw new NotFoundException('Unknown voice session.');
+    if (this.expired(session)) {
+      return { insufficientCredits: true, ended: true, wallet: await this.wallet.view(device.id) };
+    }
+    const now = new Date();
+    const insufficient = await this.wallet.serializable(async (tx) => {
+      const fresh = await tx.realtimeSession.findUniqueOrThrow({ where: { id: session.id } });
+      const debited = await this.chargeUpTo(tx, device, fresh, now);
+      await tx.realtimeSession.update({
+        where: { id: session.id },
+        data: { chargedMilli: { increment: debited.chargedMilli }, lastTickAt: now },
+      });
+      return debited.insufficient;
+    });
+    return { insufficientCredits: insufficient, ended: false, wallet: await this.wallet.view(device.id) };
+  }
+
+  /** Debits the floor up to `at` where usage has not already covered it. */
+  private async chargeUpTo(
+    tx: Parameters<Parameters<WalletService['serializable']>[0]>[0],
+    device: Device,
+    session: { id: string; purpose: string; model: string; startedAt: Date; usageMilli: bigint; chargedMilli: bigint },
+    at: Date,
+  ) {
+    const floor = this.floorMilli(session.startedAt, at);
+    const target = session.usageMilli > floor ? session.usageMilli : floor;
+    if (target <= session.chargedMilli) {
+      const balance = await this.wallet.balanceMilli(device.id, tx);
+      return { chargedMilli: 0n, insufficient: balance <= 0n };
+    }
+    const key = `rt:${session.id}:floor:${target}`;
+    const debit = await this.wallet.debit(device.id, target - session.chargedMilli, key, { sessionId: session.id }, tx);
+    if (debit.chargedMilli > 0n && !debit.duplicate) {
+      await tx.usageEvent.create({
+        data: {
+          deviceId: device.id,
+          kind: UsageKind.REALTIME_MINUTE_FLOOR,
+          model: session.model,
+          purpose: session.purpose,
+          sessionId: session.id,
+          costMicrosUSD: 0n,
+          chargedMilli: debit.chargedMilli,
+          idempotencyKey: key,
+        },
+      });
+    }
+    return { chargedMilli: debit.duplicate ? 0n : debit.chargedMilli, insufficient: debit.insufficient };
+  }
+
+  /**
+   * Ends a session and charges the floor up to its end. A session the app
+   * left without ending (killed, lost network) ends at its last heartbeat.
+   */
+  async end(device: Device, sessionId: string, at?: Date) {
     const session = await this.prisma.realtimeSession.findFirst({ where: { id: sessionId, deviceId: device.id } });
     if (!session) throw new NotFoundException('Unknown voice session.');
     if (session.status !== RealtimeSessionStatus.ACTIVE) return { wallet: await this.wallet.view(device.id) };
-    const endedAt = new Date();
-    const minutes = Math.min(
-      Math.max(1, Math.ceil((endedAt.getTime() - session.startedAt.getTime()) / 60_000)),
-      config.voiceSessionMaxMinutes,
-    );
-    const floor = BigInt(Math.ceil(minutes * config.voiceFloorCreditsPerMinute * 1000));
+    const endedAt = at ?? new Date();
     await this.wallet.serializable(async (tx) => {
       const fresh = await tx.realtimeSession.findUnique({ where: { id: session.id } });
       if (!fresh || fresh.status !== RealtimeSessionStatus.ACTIVE) return;
-      let extra = 0n;
-      if (fresh.chargedMilli < floor) {
-        const key = `rt:${session.id}:floor`;
-        const debit = await this.wallet.debit(device.id, floor - fresh.chargedMilli, key, { sessionId, minutes }, tx);
-        extra = debit.chargedMilli;
-        await tx.usageEvent.create({
-          data: {
-            deviceId: device.id,
-            kind: UsageKind.REALTIME_MINUTE_FLOOR,
-            model: session.model,
-            purpose: session.purpose,
-            sessionId,
-            costMicrosUSD: 0n,
-            chargedMilli: extra,
-            idempotencyKey: key,
-          },
-        });
-      }
+      const debited = await this.chargeUpTo(tx, device, fresh, endedAt);
       await tx.realtimeSession.update({
         where: { id: session.id },
-        data: { status: RealtimeSessionStatus.ENDED, endedAt, chargedMilli: { increment: extra } },
+        data: { status: RealtimeSessionStatus.ENDED, endedAt, chargedMilli: { increment: debited.chargedMilli } },
       });
     });
-    return { minutes, wallet: await this.wallet.view(device.id) };
+    const seconds = Math.max(0, Math.round((endedAt.getTime() - session.startedAt.getTime()) / 1000));
+    return { minutes: Math.round(seconds / 6) / 10, seconds, wallet: await this.wallet.view(device.id) };
   }
 
+  /** Ends sessions past their maximum length or without a heartbeat for 90 seconds. */
   async sweepExpired() {
-    const cutoff = new Date(Date.now() - config.voiceSessionMaxMinutes * 60_000);
+    const now = Date.now();
+    const cutoff = new Date(now - config.voiceSessionMaxMinutes * 60_000);
+    const silent = new Date(now - 90_000);
     const stale = await this.prisma.realtimeSession.findMany({
-      where: { status: RealtimeSessionStatus.ACTIVE, startedAt: { lt: cutoff } },
+      where: {
+        status: RealtimeSessionStatus.ACTIVE,
+        OR: [{ startedAt: { lt: cutoff } }, { lastTickAt: { lt: silent } }, { lastTickAt: null, startedAt: { lt: silent } }],
+      },
       include: { device: true },
       take: 100,
     });
     for (const s of stale) {
-      await this.end(s.device, s.id).catch((e) => this.logger.warn(`sweep ${s.id}: ${e}`));
+      const max = new Date(s.startedAt.getTime() + config.voiceSessionMaxMinutes * 60_000);
+      const last = s.lastTickAt ?? s.startedAt;
+      const at = last < max ? last : max;
+      await this.end(s.device, s.id, at).catch((e) => this.logger.warn(`sweep ${s.id}: ${e}`));
     }
     return stale.length;
   }

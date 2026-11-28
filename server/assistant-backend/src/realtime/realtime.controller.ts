@@ -34,6 +34,13 @@ export class RealtimeController {
     return this.realtime.recordUsage(device, id, body);
   }
 
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Post('sessions/:id/tick')
+  @HttpCode(200)
+  tick(@CurrentDevice() device: Device, @Param('id') id: string) {
+    return this.realtime.tick(device, id);
+  }
+
   @Post('sessions/:id/end')
   @HttpCode(200)
   end(@CurrentDevice() device: Device, @Param('id') id: string) {

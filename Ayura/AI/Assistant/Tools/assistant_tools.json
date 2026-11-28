@@ -117,19 +117,19 @@
   {
     "type": "function",
     "name": "create_recipe",
-    "description": "Propose creating a recipe with the app's own generator; it appears in the app's Generate tab.",
+    "description": "Start creating a recipe with the app's own generator right away (no confirmation); it appears in the app's Generate tab.",
     "parameters": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"], "additionalProperties": false }
   },
   {
     "type": "function",
     "name": "create_food",
-    "description": "Propose creating a food that is not in the catalogue; it appears in the app's Generate tab.",
+    "description": "Start creating a food that is not in the catalogue right away (no confirmation); it appears in the app's Generate tab.",
     "parameters": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"], "additionalProperties": false }
   },
   {
     "type": "function",
     "name": "create_meal_plan",
-    "description": "Propose a meal plan for 1 to 7 days, made by the app's generator with the stored constraints and allergies, then checked by the app.",
+    "description": "Start a meal plan for 1 to 7 days right away (no confirmation; it is a draft the person applies in the Generate tab), made by the app's generator with the stored constraints and allergies, then checked by the app.",
     "parameters": {
       "type": "object",
       "properties": {

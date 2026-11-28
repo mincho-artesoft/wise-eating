@@ -120,8 +120,13 @@ model RealtimeSession {
   secretExpiresAt DateTime?
   /// Credits held back while the session runs, released at the end.
   reservedMilli   BigInt                @default(0)
-  /// What the reported usage has charged so far.
+  /// What has been debited so far: the larger of the reported usage and
+  /// the per-minute floor for the time the microphone has been on.
   chargedMilli    BigInt                @default(0)
+  /// The cost of the usage the app reported, in milli-credits.
+  usageMilli      BigInt                @default(0)
+  /// The app's last heartbeat while the session was live.
+  lastTickAt      DateTime?
   startedAt       DateTime              @default(now())
   endedAt         DateTime?
 

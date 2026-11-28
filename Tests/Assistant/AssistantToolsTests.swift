@@ -321,9 +321,11 @@ nonisolated final class AssistantToolsTests: XCTestCase {
         XCTAssertEqual(ok["status"] as? String, "needs_confirmation")
         XCTAssertNil(data.constitution)
 
+        // A plan is only a draft in the Generate tab, so it starts at once.
         let plan = OnDeviceEngine.object(await box.call("create_meal_plan", arguments: #"{"days":3}"#))
-        XCTAssertEqual(plan["status"] as? String, "needs_confirmation")
-        XCTAssertTrue(data.startedPlans.isEmpty)
+        XCTAssertEqual(plan["status"] as? String, "started")
+        XCTAssertEqual(data.startedPlans.count, 1)
+        XCTAssertTrue(box.pending.allSatisfy { if case .mealPlan = $0.payload { false } else { true } })
 
         let unknown = OnDeviceEngine.object(await box.call("delete_everything", arguments: "{}"))
         XCTAssertNotNil(unknown["error"])

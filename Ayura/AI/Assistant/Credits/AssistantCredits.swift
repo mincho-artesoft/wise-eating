@@ -91,7 +91,7 @@ struct AssistantCreditsView: View {
                     HStack {
                         Text("Balance")
                         Spacer()
-                        AssistantCreditsBadge(credits: backend.wallet?.credits)
+                        AssistantCreditsBadge(credits: backend.wallet?.exactCredits)
                     }
                 } footer: {
                     Text("Credits pay for the online assistant (OpenAI): voice conversations, plans, recipes and reading photos. The on-device assistant stays free.")
@@ -155,7 +155,7 @@ struct AssistantCreditsPaywallSection: View {
                 }
                 Spacer()
                 Button { showCredits = true } label: {
-                    AssistantCreditsBadge(credits: backend.wallet?.credits)
+                    AssistantCreditsBadge(credits: backend.wallet?.exactCredits)
                 }
                 .buttonStyle(.plain)
             }

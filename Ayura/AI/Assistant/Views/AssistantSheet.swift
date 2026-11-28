@@ -106,7 +106,7 @@ struct AssistantSheet: View {
             .pickerStyle(.segmented)
             if useOpenAI {
                 Button { showCreditsFromBar = true } label: {
-                    AssistantCreditsBadge(credits: voice.credits ?? backend.wallet?.credits)
+                    AssistantCreditsBadge(credits: voice.credits ?? backend.wallet?.exactCredits)
                 }
                 .buttonStyle(.plain)
                 .sheet(isPresented: $showCreditsFromBar) { AssistantCreditsView() }
@@ -334,6 +334,9 @@ struct AssistantConversationView: View {
                     .font(.footnote).foregroundStyle(.red).offset(y: -24)
             } else if speech.state == .unavailable {
                 Text("Speech recognition is not available for this language right now.")
+                    .font(.footnote).foregroundStyle(.red).offset(y: -24)
+            } else if case let .failed(reason) = speech.state {
+                Text(reason)
                     .font(.footnote).foregroundStyle(.red).offset(y: -24)
             }
         }

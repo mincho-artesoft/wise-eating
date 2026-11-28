@@ -397,8 +397,12 @@ openssl-made chain carrying Apple's nonce extension, and against Apple's real ro
 `server/assistant-backend/assistant/` (the app picks a purpose); the tools file must
 equal the app's `assistant_tools.json` (test); a device token is needed for every
 paid call; 402 when credits are below `MIN_CREDITS_TO_START`; usage is idempotent per
-event; a per-minute floor is charged at the end of a voice session; one voice session
-per device; sessions older than `VOICE_SESSION_MAX_MINUTES` are swept; photos only for
+event; voice is charged live while the microphone is on: the app sends a heartbeat
+(`POST realtime/sessions/:id/tick`) every 5 s and the server debits
+`VOICE_FLOOR_CREDITS_PER_MINUTE` prorated to the second, or the reported usage when that
+is higher (never both), so the balance in the app counts down even in silence; one voice
+session per device; sessions older than `VOICE_SESSION_MAX_MINUTES`, or without a
+heartbeat for 90 s, are swept and charged only up to their last heartbeat; photos only for
 `purpose: photo`, JPEG ≤ 6 MB, sent to OpenAI with `store:false` and not saved.
 
 **Deploy steps (for later, with the owner):**

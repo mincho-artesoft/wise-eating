@@ -8,7 +8,9 @@ final class AssistantVoiceSession: ObservableObject {
     enum State: Equatable { case idle, connecting, live, ended(String?) }
 
     @Published private(set) var state: State = .idle
-    @Published private(set) var credits: Int?
+    /// The balance while the session runs, with its fraction: it goes down
+    /// live, a little every few seconds, while the microphone is on.
+    @Published private(set) var credits: Double?
 
     private let backend: AssistantBackendClient
     private let socket = AssistantRealtimeSocket()
@@ -16,6 +18,9 @@ final class AssistantVoiceSession: ObservableObject {
     private weak var session: AssistantSession?
     private var sessionID: String?
     private var endTask: Task<Void, Never>?
+    private var tickTask: Task<Void, Never>?
+    /// How often the app tells the server the microphone is still on.
+    private static let tickSeconds: Double = 5
 
     init(backend: AssistantBackendClient = .shared) {
         self.backend = backend
@@ -29,7 +34,7 @@ final class AssistantVoiceSession: ObservableObject {
         do {
             let secret = try await backend.clientSecret(purpose: purpose)
             sessionID = secret.sessionId
-            credits = secret.wallet.credits
+            credits = secret.wallet.exactCredits
             socket.onEvent = { [weak self] event in self?.handle(event) }
             socket.connect(model: secret.model, clientSecret: secret.clientSecret, safetyIdentifier: secret.safetyIdentifier)
             let socket = self.socket
@@ -41,6 +46,7 @@ final class AssistantVoiceSession: ObservableObject {
                 if began { Task { await self?.stop(reason: String(localized: "Voice paused by the system.")) } }
             }
             state = .live
+            startTicking()
             // The backend's limit; the session is ended here as well.
             endTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(Double(secret.maxMinutes * 60)))
@@ -58,7 +64,25 @@ final class AssistantVoiceSession: ObservableObject {
         await stopTransport()
     }
 
+    private func startTicking() {
+        tickTask?.cancel()
+        tickTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(Self.tickSeconds))
+                guard !Task.isCancelled, let self, self.state == .live, let id = self.sessionID else { return }
+                guard let result = try? await self.backend.tick(sessionID: id) else { continue }
+                self.credits = result.wallet.exactCredits
+                if result.insufficientCredits || result.ended {
+                    await self.stop(reason: String(localized: "You are out of AI credits."))
+                    return
+                }
+            }
+        }
+    }
+
     private func stopTransport() async {
+        tickTask?.cancel()
+        tickTask = nil
         endTask?.cancel()
         endTask = nil
         audio.stop()
@@ -66,7 +90,7 @@ final class AssistantVoiceSession: ObservableObject {
         if let id = sessionID {
             sessionID = nil
             await backend.endSession(id)
-            credits = backend.wallet?.credits
+            credits = backend.wallet?.exactCredits
         }
     }
 
@@ -117,7 +141,7 @@ final class AssistantVoiceSession: ObservableObject {
         guard let sessionID else { return }
         Task { @MainActor in
             guard let result = try? await self.backend.reportUsage(sessionID: sessionID, eventID: eventID, kind: kind, usage: usage) else { return }
-            self.credits = result.wallet.credits
+            self.credits = result.wallet.exactCredits
             if result.insufficientCredits || result.ended {
                 await self.stop(reason: String(localized: "You are out of AI credits."))
             }

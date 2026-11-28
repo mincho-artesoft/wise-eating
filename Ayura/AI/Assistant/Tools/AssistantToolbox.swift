@@ -24,8 +24,8 @@ final class AssistantToolbox {
 
         var isWrite: Bool {
             switch self {
-            case .logFood, .removeLoggedFood, .setDietaryConstraints, .createRecipe,
-                 .createFood, .createMealPlan, .setConstitution: true
+            // Recipes, foods and plans are drafts in the Generate tab: they start at once.
+            case .logFood, .removeLoggedFood, .setDietaryConstraints, .setConstitution: true
             default: false
             }
         }
@@ -293,12 +293,12 @@ final class AssistantToolbox {
         }
         let name = (args["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 120 else { return ["error": "name is required"] }
-        let action = AssistantPendingAction(
-            payload: kind == .recipe ? .recipe(name: name) : .food(name: name),
-            title: kind == .recipe ? String(localized: "Create a recipe") : String(localized: "Create a food"),
-            lines: [name])
-        enqueue(action)
-        return ["status": "needs_confirmation", "action_id": action.id.uuidString, "name": name]
+        // Generating only makes a draft in the Generate tab (nothing is written
+        // to the person's day), so it starts at once without a confirmation.
+        let ok = kind == .recipe ? data.startRecipe(named: name) : data.startFood(named: name)
+        guard ok else { return ["error": kind == .recipe ? "The recipe could not be started." : "The food could not be started."] }
+        return ["status": "started", "name": name,
+                "note": "It is being generated now and will appear in the app's Generate tab. Tell the person; do not ask them to confirm."]
     }
 
     func createMealPlan(_ args: [String: Any]) -> [String: Any] {
@@ -310,13 +310,13 @@ final class AssistantToolbox {
         if let note = args["note"] as? String, !note.isEmpty { notes.append(String(note.prefix(200))) }
         // The app's own generator gets the stored constraints as prompts too.
         notes.append(contentsOf: data.constraints().map(\.summary))
-        let action = AssistantPendingAction(
-            payload: .mealPlan(days: days, notes: notes),
-            title: days == 1 ? String(localized: "Make a day plan") : String(localized: "Make a \(days)-day plan"),
-            lines: notes)
-        enqueue(action)
-        return ["status": "needs_confirmation", "action_id": action.id.uuidString, "days": days,
-                "note": "After confirmation the plan is generated in the app's Generate tab and checked against the constraints."]
+        // A plan is a draft in the Generate tab until the person applies it
+        // there, so it starts at once without a confirmation.
+        guard data.startMealPlan(days: days, notes: notes) else {
+            return ["error": "The plan could not be started. The person may need to add meals to their profile first."]
+        }
+        return ["status": "started", "days": days,
+                "note": "The plan is being generated now in the app's Generate tab and checked against the constraints. Tell the person; do not ask them to confirm."]
     }
 
     func setConstitution(_ args: [String: Any]) -> [String: Any] {

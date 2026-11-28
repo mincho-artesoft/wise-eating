@@ -3,12 +3,16 @@ import UIKit
 
 /// The AI credit balance, shown in the assistant and on the plan screen.
 struct AssistantCreditsBadge: View {
-    let credits: Int?
+    let credits: Double?
 
     var body: some View {
         Label {
             if let credits {
-                Text("\(credits) credits")
+                // One decimal, so a live voice session is seen counting down.
+                Text("\(credits.formatted(.number.precision(.fractionLength(0...1)))) credits")
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: credits))
+                    .animation(.default, value: credits)
             } else {
                 Text("Credits")
             }

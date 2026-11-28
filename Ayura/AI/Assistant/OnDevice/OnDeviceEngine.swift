@@ -165,17 +165,18 @@ final class OnDeviceEngine: AssistantEngine {
         case .createRecipe, .createFood:
             let tool = step.intent == .createRecipe ? "create_recipe" : "create_food"
             let result = Self.object(await toolbox.call(tool, arguments: Self.args(["name": step.name ?? ""])))
-            if result["status"] as? String == "needs_confirmation" {
-                return .init(text: String(localized: "Confirm and the app will create it."))
+            if result["status"] as? String == "started" {
+                return .init(text: String(localized: "Creating it now. It will appear in the Generate tab."))
             }
             return .init(text: toolbox.data.canGeneratePlans
-                ? String(localized: "Tell me the name of the dish.")
+                ? (step.name?.isEmpty == false ? (result["error"] as? String ?? String(localized: "Something went wrong."))
+                                              : String(localized: "Tell me the name of the dish."))
                 : Self.needsAppleIntelligence)
 
         case .mealPlan:
             let result = Self.object(await toolbox.call("create_meal_plan", arguments: Self.args(["days": step.days ?? 1])))
-            if result["status"] as? String == "needs_confirmation" {
-                return .init(text: String(localized: "Confirm and the app will make the plan, checked against your constraints and allergies."))
+            if result["status"] as? String == "started" {
+                return .init(text: String(localized: "Your plan is being made, checked against your constraints and allergies. It will appear in the Generate tab."))
             }
             return .init(text: toolbox.data.canGeneratePlans ? String(localized: "Something went wrong.") : Self.needsAppleIntelligence)
 

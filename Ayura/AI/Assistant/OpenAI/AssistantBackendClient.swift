@@ -9,6 +9,12 @@ final class AssistantBackendClient: ObservableObject {
     struct Wallet: Decodable, Equatable {
         var credits: Int
         var balanceMilli: String
+
+        /// The balance with its fraction, so it can be seen going down live.
+        var exactCredits: Double {
+            guard let milli = Double(balanceMilli) else { return Double(credits) }
+            return milli / 1000
+        }
     }
 
     enum GrantState: String, Decodable { case available, used, disabled }
@@ -138,6 +144,13 @@ final class AssistantBackendClient: ObservableObject {
 
     func reportUsage(sessionID: String, eventID: String, kind: String, usage: [String: Any]) async throws -> UsageResult {
         let r: UsageResult = try await send("realtime/sessions/\(sessionID)/usage", body: ["eventId": eventID, "kind": kind, "usage": usage])
+        wallet = r.wallet
+        return r
+    }
+
+    /// Heartbeat while the microphone is on: the server charges the time so far.
+    func tick(sessionID: String) async throws -> UsageResult {
+        let r: UsageResult = try await send("realtime/sessions/\(sessionID)/tick", body: [:])
         wallet = r.wallet
         return r
     }

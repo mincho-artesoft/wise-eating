@@ -1,4 +1,6 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { PrismaService } from '../src/prisma.service';
+import { RealtimeService } from '../src/realtime/realtime.service';
 import { authed, FakeNetwork, makeApp, register, resetDatabase } from './helpers';
 
 describe('realtime voice sessions', () => {
@@ -93,14 +95,46 @@ describe('realtime voice sessions', () => {
     await api.post('/api/realtime/client-secret').send({ purpose: 'assistant' }).expect(402);
   });
 
-  it('charges the floor when the app reports less than the minutes used', async () => {
+  it('charges the time the microphone is on, live, even when nothing is said', async () => {
     const api = await fundedDevice();
     const { body } = await api.post('/api/realtime/client-secret').send({ purpose: 'assistant' }).expect(200);
+    const prisma = app.get(PrismaService);
+    // Pretend the session started 40 seconds ago.
+    await prisma.realtimeSession.update({ where: { id: body.sessionId }, data: { startedAt: new Date(Date.now() - 40_000) } });
+    const tick = await api.post(`/api/realtime/sessions/${body.sessionId}/tick`).expect(200);
+    // 3 credits a minute: 40 s is 2 credits.
+    const afterTick = Number(tick.body.wallet.balanceMilli);
+    expect(afterTick).toBeLessThanOrEqual(58_000);
+    expect(afterTick).toBeGreaterThan(57_900);
+    expect(tick.body.insufficientCredits).toBe(false);
+
+    // Usage below the floor already paid costs nothing more.
+    const small = { input_tokens: 100, output_tokens: 10, input_token_details: { text_tokens: 100 }, output_token_details: { text_tokens: 10 } };
+    const used = await api.post(`/api/realtime/sessions/${body.sessionId}/usage`).send({ eventId: 'r1', kind: 'response', usage: small }).expect(200);
+    expect(Number(used.body.wallet.balanceMilli)).toBeGreaterThan(afterTick - 100);
+
     const end = await api.post(`/api/realtime/sessions/${body.sessionId}/end`).expect(200);
-    expect(end.body.minutes).toBe(1);
-    expect(end.body.wallet.credits).toBe(57); // 60 - 3 credits for one started minute
+    expect(end.body.seconds).toBeGreaterThanOrEqual(40);
+    const final = Number(end.body.wallet.balanceMilli);
+    expect(final).toBeLessThanOrEqual(afterTick);
+    expect(final).toBeGreaterThan(57_800);
     // Ending twice charges nothing more.
     const again = await api.post(`/api/realtime/sessions/${body.sessionId}/end`).expect(200);
-    expect(again.body.wallet.credits).toBe(57);
+    expect(Number(again.body.wallet.balanceMilli)).toBe(final);
+  });
+
+  it('ends a session at its last heartbeat when the app disappears', async () => {
+    const api = await fundedDevice();
+    const { body } = await api.post('/api/realtime/client-secret').send({ purpose: 'assistant' }).expect(200);
+    const prisma = app.get(PrismaService);
+    const started = new Date(Date.now() - 10 * 60_000);
+    await prisma.realtimeSession.update({
+      where: { id: body.sessionId },
+      data: { startedAt: started, lastTickAt: new Date(started.getTime() + 60_000) },
+    });
+    expect(await app.get(RealtimeService).sweepExpired()).toBe(1);
+    const wallet = await api.get('/api/wallet').expect(200);
+    // One minute of microphone (3 credits), not the ten minutes since it started.
+    expect(wallet.body.wallet.credits).toBe(57);
   });
 });
