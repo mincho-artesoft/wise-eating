@@ -34,7 +34,7 @@
   {
     "type": "function",
     "name": "log_food",
-    "description": "Propose adding foods to a meal. Nothing is written: the app shows a card with the app's own check, and the person confirms. Use food_id values from search_foods.",
+    "description": "Add foods to the live list of a meal, or change the grams of a food already in it. The list stays on the person's screen and grows during the conversation; call it again to add more. Nothing is written: the person adds the list to the diary with one tap. Use food_id values from search_foods.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -60,7 +60,7 @@
   {
     "type": "function",
     "name": "remove_logged_food",
-    "description": "Propose removing a logged food from a meal; the person confirms.",
+    "description": "Propose removing a food that is already logged in the diary; the person confirms. For a food that is only in the live list, use drop_food.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -69,6 +69,34 @@
         "food_id": { "type": "string" },
         "food_name": { "type": "string" }
       },
+      "additionalProperties": false
+    }
+  },
+  {
+    "type": "function",
+    "name": "drop_food",
+    "description": "Take a food out of the live list when the person does not want it. It stays struck through on screen, so they see the change and can bring it back.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "food_id": { "type": "string" },
+        "food_name": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "type": "function",
+    "name": "set_food_grams",
+    "description": "Change the grams of a food in the live list (\"less rice\", \"200 g of dal\").",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "food_id": { "type": "string" },
+        "food_name": { "type": "string" },
+        "grams": { "type": "number", "minimum": 1, "maximum": 3000 }
+      },
+      "required": ["grams"],
       "additionalProperties": false
     }
   },

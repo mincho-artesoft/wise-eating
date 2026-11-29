@@ -287,13 +287,50 @@ nonisolated final class AssistantToolsTests: XCTestCase {
         let box = Self.toolbox(data)
         let lentils = try XCTUnwrap(data.foods.first { $0.name.hasPrefix("Lentils") })
         let log = OnDeviceEngine.object(await box.call("log_food", arguments: #"{"meal":"lunch","items":[{"food_id":"\#(lentils.id.uuidString)","grams":300}]}"#))
-        XCTAssertEqual(log["status"] as? String, "needs_confirmation")
+        XCTAssertEqual(log["status"] as? String, "in_list")
         XCTAssertEqual((log["warnings"] as? [String])?.count, 1)
         let action = try XCTUnwrap(box.pending.first)
         XCTAssertTrue(action.needsSecondConfirmation)
 
         await box.updateGrams(actionID: action.id, foodID: lentils.id, grams: 150)
         XCTAssertFalse(box.pending.first?.needsSecondConfirmation ?? true, "13.5 g is within the limit")
+    }
+
+    @MainActor func testLiveListAddsDropsAndRestores() async throws {
+        let data = MemoryData(foods: Self.catalogue())
+        let box = Self.toolbox(data)
+        let egg = try XCTUnwrap(data.foods.first { $0.name.lowercased().contains("egg") })
+        let lentils = try XCTUnwrap(data.foods.first { $0.name.hasPrefix("Lentils") })
+        _ = await box.call("log_food", arguments: #"{"meal":"lunch","items":[{"food_id":"\#(egg.id.uuidString)","grams":100}]}"#)
+        box.settleList()
+        // A second call adds to the same list instead of replacing it.
+        let second = OnDeviceEngine.object(await box.call("log_food", arguments: #"{"meal":"lunch","items":[{"food_id":"\#(lentils.id.uuidString)","grams":200}]}"#))
+        XCTAssertEqual(second["status"] as? String, "in_list")
+        XCTAssertEqual(box.pending.count, 1)
+        let list = try XCTUnwrap(box.pending.first)
+        XCTAssertEqual(list.listItems.map(\.name), [egg.name, lentils.name])
+        XCTAssertEqual(list.listItems.map(\.isNew), [false, true], "only the latest turn's food is new")
+
+        // "Not the egg": struck through, not gone.
+        let dropped = OnDeviceEngine.object(await box.call("drop_food", arguments: #"{"food_name":"\#(egg.name)"}"#))
+        XCTAssertEqual(dropped["removed"] as? [String], [egg.name])
+        XCTAssertEqual(box.pending.first?.listItems.map(\.name), [lentils.name])
+        XCTAssertEqual(box.pending.first?.dropped.map(\.name), [egg.name])
+
+        let grams = OnDeviceEngine.object(await box.call("set_food_grams", arguments: #"{"food_name":"lentils","grams":150}"#))
+        XCTAssertEqual((grams["items"] as? [[String: Any]])?.first?["grams"] as? Double, 150)
+
+        await box.restore(actionID: list.id, foodID: egg.id)
+        XCTAssertEqual(Set(box.pending.first?.listItems.map(\.name) ?? []), [egg.name, lentils.name])
+        XCTAssertTrue(box.pending.first?.dropped.isEmpty ?? false)
+        XCTAssertEqual(box.takeScreenNotes(), "(App: on screen the person removed \(egg.name) from the Lunch list; put \(egg.name) back into the Lunch list.)")
+
+        // Nothing is in the diary until the person adds the list.
+        let before = await data.meals(on: box.now()).first { $0.name == "Lunch" }
+        XCTAssertTrue(before?.items.isEmpty ?? true)
+        _ = await box.confirm(list.id)
+        let lunch = await data.meals(on: box.now()).first { $0.name == "Lunch" }
+        XCTAssertEqual(Set(lunch?.items.map(\.name) ?? []), [egg.name, lentils.name])
     }
 
     @MainActor func testSpokenYesConfirms() async throws {

@@ -15,6 +15,9 @@ enum AssistantInstructions {
     - Changes to the person's records (logging or removing food, saving constraints, saving the \
     constitution) are only proposed; the app shows them and the person confirms. Never say it is done \
     before the app confirms it.
+    - Foods to log go into a live list on the person's screen that grows as you talk: add with \
+    log_food, take out with drop_food, change amounts with set_food_grams. The person adds the list \
+    to the diary with one tap.
     - When the person asks for a plan, a recipe or a food, start it at once with create_meal_plan, \
     create_recipe or create_food. Do not ask whether to and do not ask them to confirm: it is a draft \
     in the Generate tab that they apply there.

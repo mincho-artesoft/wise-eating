@@ -120,9 +120,9 @@ final class OnDeviceEngine: AssistantEngine {
             let result = Self.object(await toolbox.call("log_food", arguments: Self.args(logArgs)))
             var lines: [String] = []
             switch result["status"] as? String {
-            case "needs_confirmation":
+            case "in_list":
                 let meal = result["meal"] as? String ?? ""
-                lines.append(String(localized: "Here is what I found for \(meal). Check the grams and confirm."))
+                lines.append(String(localized: "Added to the \(meal) list. Remove what you don't want, then tap Add to diary."))
                 lines.append(contentsOf: result["warnings"] as? [String] ?? [])
             case "blocked":
                 lines.append(contentsOf: result["reasons"] as? [String] ?? [])
@@ -139,8 +139,10 @@ final class OnDeviceEngine: AssistantEngine {
             var a: [String: Any] = ["food_name": step.name ?? step.foods.first?.name ?? "", "date": step.date ?? "today"]
             if let meal = step.meal { a["meal"] = meal }
             let result = Self.object(await toolbox.call("remove_logged_food", arguments: Self.args(a)))
-            if result["status"] as? String == "needs_confirmation" {
-                return .init(text: String(localized: "Confirm to remove it."))
+            switch result["status"] as? String {
+            case "needs_confirmation": return .init(text: String(localized: "Confirm to remove it."))
+            case "in_list": return .init(text: String(localized: "Taken out of the list."))
+            default: break
             }
             return .init(text: result["error"] as? String ?? String(localized: "Something went wrong."))
 

@@ -47,6 +47,7 @@ final class AssistantVoiceSession: ObservableObject {
             }
             state = .live
             startTicking()
+            session.onScreenChange = { [weak self] note in self?.socket.sendAppNote(note) }
             // The backend's limit; the session is ended here as well.
             endTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(Double(secret.maxMinutes * 60)))
@@ -81,6 +82,7 @@ final class AssistantVoiceSession: ObservableObject {
     }
 
     private func stopTransport() async {
+        session?.onScreenChange = nil
         tickTask?.cancel()
         tickTask = nil
         endTask?.cancel()
@@ -101,6 +103,7 @@ final class AssistantVoiceSession: ObservableObject {
         case .speechStarted:
             // The person interrupts: drop what is queued; the server cancels the reply.
             audio.flushPlayback()
+            session?.settleList()
         case let .assistantTranscript(text):
             session?.appendExternal(.assistant, text)
         case let .personTranscript(text, usage, itemID):

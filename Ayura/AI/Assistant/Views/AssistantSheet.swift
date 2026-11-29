@@ -141,8 +141,15 @@ struct AssistantConversationView: View {
     var textFocused: FocusState<Bool>.Binding
     let onMakeDayPlan: () -> Void
 
+    private var lists: [AssistantPendingAction] { session.pending.filter(\.isFoodList) }
+    private var cards: [AssistantPendingAction] { session.pending.filter { !$0.isFoodList } }
+
     var body: some View {
         VStack(spacing: 0) {
+            if !lists.isEmpty {
+                liveBoard
+                Divider()
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
@@ -152,7 +159,7 @@ struct AssistantConversationView: View {
                         ForEach(session.messages) { message in
                             AssistantMessageRow(message: message)
                         }
-                        ForEach(session.pending) { action in
+                        ForEach(cards) { action in
                             AssistantPreviewCard(action: action, session: session)
                         }
                         if let undo = session.lastUndo, session.pending.isEmpty {
@@ -181,13 +188,17 @@ struct AssistantConversationView: View {
                 .onChange(of: session.messages.count) { _, _ in
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
-                .onChange(of: session.pending.count) { _, _ in
+                .onChange(of: cards.count) { _, _ in
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
             }
+            // With a live list on screen the conversation is a short strip
+            // under it: the list is what the person looks at.
+            .frame(maxHeight: lists.isEmpty ? .infinity : 170)
             Divider()
             inputBar
         }
+        .animation(.spring(duration: 0.4), value: lists.isEmpty)
         .confirmationDialog(Text("Send a photo to OpenAI?"), isPresented: $showPhotoConsent, titleVisibility: .visible) {
             Button { showPhotoPicker = true } label: { Text("Choose a photo") }
             Button(role: .cancel) {} label: { Text("Cancel") }
@@ -214,6 +225,34 @@ struct AssistantConversationView: View {
             if old == .listening, new != .listening {
                 let text = speech.transcript
                 if !text.isEmpty { Task { await session.send(text) } }
+            }
+        }
+    }
+
+    /// The meals being put together, as lists that change while the person talks.
+    private var liveBoard: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 12) {
+                    ForEach(lists) { action in
+                        AssistantLiveList(action: action, session: session)
+                            .id(action.id)
+                    }
+                    if lists.count > 1 {
+                        Button {
+                            Task { await session.confirmAllLists() }
+                        } label: {
+                            Label { Text("Add all to diary") } icon: { Image(systemName: "checkmark.circle") }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(lists.allSatisfy { $0.listItems.isEmpty })
+                    }
+                }
+                .padding()
+            }
+            .frame(maxHeight: .infinity)
+            .onChange(of: lists.last?.id) { _, id in
+                if let id { withAnimation { proxy.scrollTo(id, anchor: .top) } }
             }
         }
     }

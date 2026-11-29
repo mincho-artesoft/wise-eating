@@ -12,6 +12,8 @@ final class AssistantToolbox {
         case getDay = "get_day"
         case logFood = "log_food"
         case removeLoggedFood = "remove_logged_food"
+        case dropFood = "drop_food"
+        case setFoodGrams = "set_food_grams"
         case getProfile = "get_profile"
         case getDietaryConstraints = "get_dietary_constraints"
         case setDietaryConstraints = "set_dietary_constraints"
@@ -56,6 +58,8 @@ final class AssistantToolbox {
         case .getDay: result = await getDay(args)
         case .logFood: result = await logFood(args)
         case .removeLoggedFood: result = await removeLoggedFood(args)
+        case .dropFood: result = await dropFood(args)
+        case .setFoodGrams: result = await setFoodGrams(args)
         case .getProfile: result = getProfile()
         case .getDietaryConstraints: result = ["constraints": data.constraints().map(Self.constraintJSON)]
         case .setDietaryConstraints: result = setDietaryConstraints(args)
@@ -172,6 +176,9 @@ final class AssistantToolbox {
 
     // MARK: - Write tools (previews)
 
+    /// Adds foods to the live list of a meal (or changes their grams). The
+    /// list grows during the conversation; nothing is written until the person
+    /// taps Add to diary.
     func logFood(_ args: [String: Any]) async -> [String: Any] {
         var rawItems = args["items"] as? [[String: Any]] ?? []
         if rawItems.isEmpty, args["food_id"] != nil {
@@ -184,8 +191,7 @@ final class AssistantToolbox {
             return ["error": "no meal found; meals are \(meals.map(\.name))"]
         }
 
-        var proposed: [AssistantProposedItem] = []
-        var newFoods: [CheckedFood] = []
+        var incoming: [AssistantProposedItem] = []
         for raw in rawItems {
             guard let idString = raw["food_id"] as? String, let id = UUID(uuidString: idString),
                   let food = await data.food(id: id) else {
@@ -194,50 +200,146 @@ final class AssistantToolbox {
             guard let grams = Self.double(raw["grams"]), grams > 0, grams <= 3000 else {
                 return ["error": "grams must be between 1 and 3000 for \(food.name)"]
             }
-            let per100 = food.per100g
-            proposed.append(.init(
-                foodID: food.id, name: food.name, grams: grams,
-                kcal: (per100[.energy] ?? 0) * grams / 100,
-                proteinG: (per100[.protein] ?? 0) * grams / 100))
-            newFoods.append(food.checked(grams: grams, meal: mealName))
+            incoming.append(Self.item(food, grams: grams))
         }
 
-        var dayFoods: [CheckedFood] = []
-        for meal in meals {
-            for item in meal.items {
-                if let f = await data.food(named: item.name) { dayFoods.append(f.checked(grams: item.grams, meal: meal.name)) }
+        let index = draftIndex(day: day, meal: mealName)
+        var items = index.map { draftItems(pending[$0]) } ?? []
+        var dropped = index.map { pending[$0].dropped } ?? []
+        for item in incoming {
+            dropped.removeAll { $0.foodID == item.foodID }
+            if let i = items.firstIndex(where: { $0.foodID == item.foodID }) {
+                items[i] = item
+            } else {
+                items.append(item)
             }
         }
-        let report = DietaryConstraintChecker.check(
-            foods: dayFoods + newFoods, constraints: data.constraints(),
-            allergens: data.profile.allergens, isCompleteDay: false)
 
+        let report = await checkLog(day: day, meal: mealName, items: items)
         if report.isBlocked {
             return [
                 "status": "blocked",
                 "reasons": report.violations.filter(\.isBlocking).map(\.message),
-                "note": "Nothing was logged. Tell the person why in one sentence.",
+                "note": "Nothing was added to the list. Tell the person why in one sentence.",
             ]
         }
 
-        let action = AssistantPendingAction(
-            payload: .logFoods(day: day, meal: mealName, items: proposed),
-            title: String(localized: "Add to \(mealName)"),
-            lines: proposed.map { String(localized: "\($0.name) – \(DietaryUnits.format($0.grams)) g") },
-            report: report)
-        enqueue(action)
+        let action: AssistantPendingAction
+        if let index {
+            pending[index].payload = .logFoods(day: day, meal: mealName, items: items)
+            pending[index].dropped = dropped
+            pending[index].report = report
+            pending[index].lines = Self.lines(items)
+            action = pending[index]
+        } else {
+            var made = AssistantPendingAction(
+                payload: .logFoods(day: day, meal: mealName, items: items),
+                title: String(localized: "Add to \(mealName)"),
+                lines: Self.lines(items),
+                report: report)
+            made.existing = await existingItems(of: meals.first { $0.name == mealName })
+            pending.append(made)
+            action = made
+        }
+        return draftResult(action, note: "Shown to the person as a live list. They can remove or change foods; they add it to the diary with one tap. Do not say it is logged.")
+    }
+
+    /// Takes a food out of the live list; it stays struck through so the
+    /// person sees what changed and can bring it back.
+    func dropFood(_ args: [String: Any]) async -> [String: Any] {
+        guard let (index, foodID) = draftFood(args) else {
+            return ["error": "that food is not in the list", "list": pending.flatMap { draftItems($0).map(\.name) }]
+        }
+        await drop(actionID: pending[index].id, foodID: foodID)
+        guard let action = pending.first(where: { $0.id == pending[index].id }) else { return ["status": "dropped"] }
+        return draftResult(action, note: "The food is struck through in the list.")
+    }
+
+    /// Changes the grams of a food in the live list.
+    func setFoodGrams(_ args: [String: Any]) async -> [String: Any] {
+        guard let grams = Self.double(args["grams"]), grams > 0, grams <= 3000 else {
+            return ["error": "grams must be between 1 and 3000"]
+        }
+        guard let (index, foodID) = draftFood(args) else {
+            return ["error": "that food is not in the list", "list": pending.flatMap { draftItems($0).map(\.name) }]
+        }
+        let id = pending[index].id
+        await updateGrams(actionID: id, foodID: foodID, grams: grams)
+        guard let action = pending.first(where: { $0.id == id }) else { return ["status": "changed"] }
+        return draftResult(action, note: "The grams are changed in the list.")
+    }
+
+    // MARK: Live list helpers
+
+    private static func item(_ food: CompactFoodItem, grams: Double) -> AssistantProposedItem {
+        let per100 = food.per100g
+        return .init(foodID: food.id, name: food.name, grams: grams,
+                     kcal: (per100[.energy] ?? 0) * grams / 100,
+                     proteinG: (per100[.protein] ?? 0) * grams / 100)
+    }
+
+    private static func lines(_ items: [AssistantProposedItem]) -> [String] {
+        items.map { String(localized: "\($0.name) – \(DietaryUnits.format($0.grams)) g") }
+    }
+
+    private func draftItems(_ action: AssistantPendingAction) -> [AssistantProposedItem] {
+        if case let .logFoods(_, _, items) = action.payload { return items }
+        return []
+    }
+
+    private func draftIndex(day: Date, meal: String) -> Int? {
+        pending.firstIndex {
+            if case let .logFoods(d, m, _) = $0.payload { return d == day && m == meal }
+            return false
+        }
+    }
+
+    /// The newest list holding the food named by food_id or food_name.
+    private func draftFood(_ args: [String: Any]) -> (Int, UUID)? {
+        let id = (args["food_id"] as? String).flatMap(UUID.init(uuidString:))
+        let name = (args["food_name"] as? String ?? "").lowercased().trimmingCharacters(in: .whitespaces)
+        for index in pending.indices.reversed() {
+            let items = draftItems(pending[index])
+            if let id, items.contains(where: { $0.foodID == id }) { return (index, id) }
+            guard !name.isEmpty else { continue }
+            if let hit = items.first(where: { $0.name.lowercased() == name })
+                ?? items.first(where: { $0.name.lowercased().contains(name) || name.contains($0.name.lowercased()) }) {
+                return (index, hit.foodID)
+            }
+        }
+        return nil
+    }
+
+    private func existingItems(of meal: AssistantMealRecord?) async -> [AssistantProposedItem] {
+        guard let meal else { return [] }
+        var out: [AssistantProposedItem] = []
+        for entry in meal.items {
+            if let food = await data.food(named: entry.name) {
+                var item = Self.item(food, grams: entry.grams)
+                item.isNew = false
+                out.append(item)
+            }
+        }
+        return out
+    }
+
+    private func draftResult(_ action: AssistantPendingAction, note: String) -> [String: Any] {
+        guard case let .logFoods(day, meal, items) = action.payload else { return ["status": "changed"] }
         return [
-            "status": "needs_confirmation",
+            "status": "in_list",
             "action_id": action.id.uuidString,
-            "meal": mealName,
+            "meal": meal,
             "date": Self.dayString(day, calendar: calendar),
-            "items": proposed.map { ["name": $0.name, "grams": Self.round($0.grams), "kcal": Self.round($0.kcal)] },
-            "warnings": report.violations.map(\.message),
-            "note": "Shown to the person as a card. Ask them to confirm; do not say it is logged.",
+            "items": items.map { ["food_id": $0.foodID.uuidString, "name": $0.name, "grams": Self.round($0.grams), "kcal": Self.round($0.kcal)] },
+            "removed": action.dropped.map(\.name),
+            "warnings": action.report?.violations.map(\.message) ?? [],
+            "note": note,
         ]
     }
 
     func removeLoggedFood(_ args: [String: Any]) async -> [String: Any] {
+        // "Not the bread" while the bread is only in the live list: strike it there.
+        if draftFood(args) != nil { return await dropFood(args) }
         let day = parseDay(args["date"])
         let meals = await data.meals(on: day)
         guard let mealName = resolveMeal(args["meal"] as? String, in: meals, day: day),
@@ -338,14 +440,53 @@ final class AssistantToolbox {
     // MARK: - Confirm, discard, undo
 
     private func enqueue(_ action: AssistantPendingAction) {
-        // One pending log per meal and day: a newer proposal replaces the older one.
-        if case let .logFoods(day, meal, _) = action.payload {
-            pending.removeAll {
-                if case let .logFoods(d, m, _) = $0.payload { return d == day && m == meal }
-                return false
-            }
-        }
         pending.append(action)
+    }
+
+    /// A new turn began: what was added so far is no longer new.
+    func settleList() {
+        for i in pending.indices {
+            guard case let .logFoods(day, meal, items) = pending[i].payload, items.contains(where: \.isNew) else { continue }
+            pending[i].payload = .logFoods(day: day, meal: meal, items: items.map { var x = $0; x.isNew = false; return x })
+        }
+    }
+
+    /// The person (or the assistant) takes a food out of the list.
+    func drop(actionID: UUID, foodID: UUID) async {
+        guard let index = pending.firstIndex(where: { $0.id == actionID }),
+              case let .logFoods(day, meal, items) = pending[index].payload,
+              let i = items.firstIndex(where: { $0.foodID == foodID }) else { return }
+        var kept = items
+        var gone = kept.remove(at: i)
+        gone.isNew = false
+        pending[index].dropped.removeAll { $0.foodID == foodID }
+        pending[index].dropped.append(gone)
+        pending[index].payload = .logFoods(day: day, meal: meal, items: kept)
+        pending[index].lines = Self.lines(kept)
+        pending[index].report = await checkLog(day: day, meal: meal, items: kept)
+        screenNotes.append("removed \(gone.name) from the \(meal) list")
+    }
+
+    /// Brings a struck-through food back into the list.
+    func restore(actionID: UUID, foodID: UUID) async {
+        guard let index = pending.firstIndex(where: { $0.id == actionID }),
+              case let .logFoods(day, meal, items) = pending[index].payload,
+              let i = pending[index].dropped.firstIndex(where: { $0.foodID == foodID }) else { return }
+        let back = pending[index].dropped.remove(at: i)
+        let kept = items + [back]
+        pending[index].payload = .logFoods(day: day, meal: meal, items: kept)
+        pending[index].lines = Self.lines(kept)
+        pending[index].report = await checkLog(day: day, meal: meal, items: kept)
+        screenNotes.append("put \(back.name) back into the \(meal) list")
+    }
+
+    /// What the person changed on screen since the model last heard about it.
+    private(set) var screenNotes: [String] = []
+
+    func takeScreenNotes() -> String? {
+        guard !screenNotes.isEmpty else { return nil }
+        defer { screenNotes.removeAll() }
+        return "(App: on screen the person " + screenNotes.joined(separator: "; ") + ".)"
     }
 
     /// The person changed the grams on the card (0 removes the food); the
@@ -354,16 +495,17 @@ final class AssistantToolbox {
         guard let index = pending.firstIndex(where: { $0.id == actionID }),
               case let .logFoods(day, meal, items) = pending[index].payload,
               let i = items.firstIndex(where: { $0.foodID == foodID }) else { return }
-        var updated = items
         if grams <= 0 {
-            updated.remove(at: i)
-        } else if let food = await data.food(id: foodID) {
+            await drop(actionID: actionID, foodID: foodID)
+            return
+        }
+        var updated = items
+        if let food = await data.food(id: foodID) {
             let g = min(grams, 3000)
             updated[i].grams = g
             updated[i].kcal = (food.per100g[.energy] ?? 0) * g / 100
             updated[i].proteinG = (food.per100g[.protein] ?? 0) * g / 100
         }
-        guard !updated.isEmpty else { pending.remove(at: index); return }
         let report = await checkLog(day: day, meal: meal, items: updated)
         pending[index].payload = .logFoods(day: day, meal: meal, items: updated)
         pending[index].lines = updated.map { String(localized: "\($0.name) – \(DietaryUnits.format($0.grams)) g") }
@@ -410,6 +552,9 @@ final class AssistantToolbox {
         pending.removeAll { $0.id == id }
         switch action.payload {
         case let .logFoods(day, mealName, items):
+            guard !items.isEmpty else {
+                return .init(message: String(localized: "Nothing was added: the list is empty."), undo: nil)
+            }
             let meals = await data.meals(on: day)
             guard var meal = meals.first(where: { $0.name == mealName }) else {
                 return .init(message: String(localized: "That meal is no longer in your day."), undo: nil)

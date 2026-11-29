@@ -62,6 +62,7 @@ final class AssistantSession: ObservableObject {
             }
         }
 
+        toolbox.settleList()
         isWorking = true
         defer { isWorking = false; sync() }
         do {
@@ -94,6 +95,40 @@ final class AssistantSession: ObservableObject {
     func updateGrams(actionID: UUID, foodID: UUID, grams: Double) async {
         await toolbox.updateGrams(actionID: actionID, foodID: foodID, grams: grams)
         sync()
+    }
+
+    /// Called with what the person changed in the live list, so a running
+    /// voice conversation hears it at once (text turns get it with the next turn).
+    var onScreenChange: ((String) -> Void)?
+
+    /// ✕ on a row of the live list.
+    func drop(actionID: UUID, foodID: UUID) async {
+        await toolbox.drop(actionID: actionID, foodID: foodID)
+        sync()
+        tellScreenChange()
+    }
+
+    /// Undo on a struck-through row.
+    func restore(actionID: UUID, foodID: UUID) async {
+        await toolbox.restore(actionID: actionID, foodID: foodID)
+        sync()
+        tellScreenChange()
+    }
+
+    /// A new spoken turn began (voice).
+    func settleList() {
+        toolbox.settleList()
+        sync()
+    }
+
+    /// Adds every live list to the diary.
+    func confirmAllLists() async {
+        for action in pending where action.isFoodList { await confirm(action.id) }
+    }
+
+    private func tellScreenChange() {
+        guard let onScreenChange, let note = toolbox.takeScreenNotes() else { return }
+        onScreenChange(note)
     }
 
     func removeConstraint(actionID: UUID, constraintID: UUID) {

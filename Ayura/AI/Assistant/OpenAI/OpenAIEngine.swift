@@ -28,7 +28,9 @@ final class OpenAIEngine: AssistantEngine {
             purpose = heavy.contains(where: { lower.contains($0) }) ? "plan" : "assistant"
         }
         let text = turn.text.isEmpty ? String(localized: "Please read the dietary restrictions in this photo.") : turn.text
-        history.append(["type": "message", "role": "user", "content": text])
+        // What the person changed in the live list since the last turn.
+        let content = toolbox.takeScreenNotes().map { "\($0)\n\(text)" } ?? text
+        history.append(["type": "message", "role": "user", "content": content])
         trimHistory()
 
         // The photo goes with every round of this turn (the backend keeps nothing),
