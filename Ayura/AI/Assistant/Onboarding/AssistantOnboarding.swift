@@ -8,17 +8,27 @@ import SwiftUI
 @MainActor
 final class AssistantOnboardingOffer: ObservableObject {
     @Published private(set) var isOffered = false
+    /// Setting up the whole profile by talking: offered with the welcome
+    /// credits, or when this device already has credits.
+    @Published private(set) var isProfileSetupOffered = false
+    /// The welcome credits will pay for it.
+    @Published private(set) var isFree = false
 
     func check() async {
         guard FeatureFlags.voiceAssistant, AssistantBackendClient.isOpenAIAvailable else {
             isOffered = false
+            isProfileSetupOffered = false
             return
         }
         do {
-            try await AssistantBackendClient.shared.refreshWallet()
-            isOffered = AssistantBackendClient.shared.grantState == .available
+            let backend = AssistantBackendClient.shared
+            try await backend.refreshWallet()
+            isFree = backend.grantState == .available
+            isOffered = isFree
+            isProfileSetupOffered = isFree || (backend.wallet?.exactCredits ?? 0) >= 5
         } catch {
             isOffered = false
+            isProfileSetupOffered = false
         }
     }
 

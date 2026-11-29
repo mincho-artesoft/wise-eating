@@ -26,8 +26,12 @@ final class AssistantVoiceSession: ObservableObject {
         self.backend = backend
     }
 
-    /// - Parameter purpose: "assistant", or "constitution" for the onboarding questionnaire.
-    func start(purpose: String, session: AssistantSession) async {
+    /// - Parameters:
+    ///   - purpose: "assistant", "constitution" (the questionnaire) or
+    ///     "onboarding" (the first profile).
+    ///   - speaksFirst: the assistant opens the conversation instead of
+    ///     waiting for the person.
+    func start(purpose: String, session: AssistantSession, speaksFirst: Bool = false) async {
         guard state != .connecting, state != .live else { return }
         self.session = session
         state = .connecting
@@ -48,6 +52,7 @@ final class AssistantVoiceSession: ObservableObject {
             state = .live
             startTicking()
             session.onScreenChange = { [weak self] note in self?.socket.sendAppNote(note) }
+            if speaksFirst { socket.requestResponse() }
             // The backend's limit; the session is ended here as well.
             endTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(Double(secret.maxMinutes * 60)))
@@ -57,6 +62,21 @@ final class AssistantVoiceSession: ObservableObject {
             state = .ended(error.localizedDescription)
             await stopTransport()
         }
+    }
+
+    /// Typed text during a voice conversation: shown, sent and answered by voice.
+    func send(text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard state == .live, !text.isEmpty else { return }
+        session?.appendExternal(.person, text)
+        socket.sendAppNote(text)
+        socket.requestResponse()
+    }
+
+    /// Something the person changed on screen, for the model to know.
+    func note(_ text: String) {
+        guard state == .live else { return }
+        socket.sendAppNote(text)
     }
 
     func stop(reason: String? = nil) async {

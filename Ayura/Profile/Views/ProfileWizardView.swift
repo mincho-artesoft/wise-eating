@@ -135,6 +135,9 @@ struct ProfileWizardView: View {
     @State private var generatePlanOnFinish = false
     @State private var newlyCreatedProfile: Profile? = nil
     @State private var showAIGenerationView = false
+    /// "Set up by talking" with the online assistant (new flow only).
+    @StateObject private var assistantOffer = AssistantOnboardingOffer()
+    @State private var showAssistantSetup = false
 
     // MARK: - Picker State & Helpers
     // Two-wheel pickers (whole + decimal) for height & weight
@@ -589,6 +592,26 @@ struct ProfileWizardView: View {
                 .foregroundStyle(effectManager.currentGlobalAccentColor.opacity(0.7))
             Spacer(minLength: 0)
 
+            if assistantOffer.isProfileSetupOffered {
+                Button { showAssistantSetup = true } label: {
+                    VStack(spacing: 2) {
+                        Label { Text("Set up by talking") } icon: { Image(systemName: "waveform") }
+                        Text(assistantOffer.isFree
+                             ? String(localized: "Free: the assistant asks, your profile fills in as you answer")
+                             : String(localized: "The assistant asks, your profile fills in as you answer"))
+                            .font(.caption2.weight(.regular))
+                            .opacity(0.8)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .fontWeight(.bold)
+                .padding(.vertical, 10)
+                .glassCardStyle(cornerRadius: 20)
+                .foregroundStyle(effectManager.currentGlobalAccentColor)
+                .accessibilityIdentifier("profile-wizard-talk")
+            }
+
             Button(action: nextStep) {
                 Text("Get started")
                     .frame(maxWidth: .infinity)
@@ -607,6 +630,48 @@ struct ProfileWizardView: View {
             .foregroundStyle(effectManager.currentGlobalAccentColor.opacity(0.8))
             .accessibilityIdentifier("profile-wizard-restore")
         }
+        .task { await assistantOffer.check() }
+        .fullScreenCover(isPresented: $showAssistantSetup) {
+            AssistantProfileOnboardingView(
+                onCreate: { draft in
+                    applyAssistantProfile(draft)
+                    showAssistantSetup = false
+                    saveProfile()
+                },
+                onManual: { draft in
+                    applyAssistantProfile(draft)
+                    showAssistantSetup = false
+                    withAnimation { currentStep = .aboutYou }
+                })
+        }
+    }
+
+    /// What the person told the assistant, in the wizard's own fields, so the
+    /// screens and the save are the same as for a profile filled in by hand.
+    private func applyAssistantProfile(_ draft: AssistantOnboardingProfile) {
+        if let name = draft.name { data.name = name }
+        if let birthday = draft.birthday { data.birthday = birthday }
+        if let sex = draft.sex { data.gender = sex == "female" ? .female : .male }
+        if let cm = draft.heightCm {
+            let value = isImperial ? UnitConversion.cmToInches(cm) : cm
+            let scale = isImperial ? 100.0 : 10.0
+            let whole = Int(value.rounded(.down))
+            data.height = composeHeightString(whole: whole, dec: Int(((value - Double(whole)) * scale).rounded()))
+        }
+        if let kg = draft.weightKg {
+            let value = isImperial ? UnitConversion.kgToLbs(kg) : kg
+            let whole = Int(value.rounded(.down))
+            data.weight = composeWeightString(whole: whole, dec: Int(((value - Double(whole)) * 10).rounded()))
+        }
+        if let allergens = draft.allergens { data.selectedAllergens = Set(allergens.map(\.id)) }
+        if let constitution = draft.constitutionDraft {
+            data.ayurvedaConstitution = constitution
+            if constitution.prakriti != scheduledConstitution {
+                applyDinacharyaDefaults(for: constitution.prakriti)
+                scheduledConstitution = constitution.prakriti
+            }
+        }
+        if draft.wantsFirstPlan { AssistantOnboardingOffer.firstPlanRequested = true }
     }
 
     @ViewBuilder private var aboutYouStep: some View {

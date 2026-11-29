@@ -7,7 +7,7 @@ import type { AssistantPurpose } from '../assistant/assistant-config';
 import { RealtimeService } from './realtime.service';
 
 class ClientSecretDto {
-  @IsIn(['assistant', 'constitution']) purpose: AssistantPurpose;
+  @IsIn(['assistant', 'constitution', 'onboarding']) purpose: AssistantPurpose;
 }
 
 class UsageDto {

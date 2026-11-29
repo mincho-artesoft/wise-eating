@@ -330,6 +330,14 @@ Deploy steps and environment variables: see section 8 (filled in phase 2).
    fills the same answer array and the same scoring; the first day plan is
    offered and made after the profile exists (Apple Intelligence) or from the
    assistant sheet ("Make my first day plan").
+   **Set up by talking** (2026-11-29): on the welcome screen of the first-run flow,
+   offered with the welcome credits or when the device already has credits. Voice
+   purpose `onboarding` (server `assistant/onboarding.md` + the twelve questions);
+   tools `set_profile` and `set_constitution_answer`, given only to that purpose.
+   The assistant speaks first, the person can also type; each answer lands on the
+   profile card at once (row lights up, dosha bars grow), no confirmations; "Create
+   my profile" fills the wizard's own fields and runs the same save, "Fill in on
+   screen" keeps what was said and continues with the screens.
 5. **Credits in the paywall** — `ayurveda.asana.yoga.credits.small/.large`
    (consumables, in `Subscriptions.storekit` for local testing), Premium plans
    carry credits server-side; AI credits screen with balance and packs; a line on

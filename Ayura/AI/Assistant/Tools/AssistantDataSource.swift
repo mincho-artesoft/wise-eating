@@ -77,6 +77,30 @@ protocol AssistantDataSource: AnyObject {
 
     func findPractices(_ query: String, limit: Int) -> [AssistantPracticeHit]
     func findPoses(_ query: String, limit: Int) -> [AssistantPoseHit]
+
+    /// Onboarding only: fills in the profile being made and returns its state
+    /// for the model. nil everywhere else.
+    func fillProfile(_ fields: AssistantProfileFields) -> [String: Any]?
+    /// Onboarding only: one answer to the constitution questions. nil elsewhere.
+    func answerConstitution(question: Int, answer: AyurvedaDosha) -> [String: Any]?
+}
+
+extension AssistantDataSource {
+    func fillProfile(_ fields: AssistantProfileFields) -> [String: Any]? { nil }
+    func answerConstitution(question: Int, answer: AyurvedaDosha) -> [String: Any]? { nil }
+}
+
+/// What set_profile heard, already checked. A nil field was not said.
+struct AssistantProfileFields: Equatable {
+    var name: String?
+    var birthday: Date?
+    /// Only an age was said: the date is a year estimate.
+    var birthdayFromAge = false
+    var sex: String?
+    var heightCm: Double?
+    var weightKg: Double?
+    /// The whole list; empty means "no allergies".
+    var allergens: [Allergen]?
 }
 
 extension CompactFoodItem {

@@ -21,6 +21,8 @@ final class AssistantToolbox {
         case createFood = "create_food"
         case createMealPlan = "create_meal_plan"
         case setConstitution = "set_constitution"
+        case setProfile = "set_profile"
+        case setConstitutionAnswer = "set_constitution_answer"
         case findPractice = "find_practice"
         case findPose = "find_pose"
 
@@ -67,6 +69,8 @@ final class AssistantToolbox {
         case .createFood: result = createNamed(args, kind: .food)
         case .createMealPlan: result = createMealPlan(args)
         case .setConstitution: result = setConstitution(args)
+        case .setProfile: result = setProfile(args)
+        case .setConstitutionAnswer: result = setConstitutionAnswer(args)
         case .findPractice: result = findPractice(args)
         case .findPose: result = findPose(args)
         }
@@ -435,6 +439,53 @@ final class AssistantToolbox {
             lines: [result.label] + (result.uncertaintyNote.map { [$0] } ?? []))
         enqueue(action)
         return ["status": "needs_confirmation", "action_id": action.id.uuidString, "result": result.label]
+    }
+
+    /// Onboarding: what the person said goes straight onto the profile card;
+    /// the profile itself is made when they tap Create my profile.
+    func setProfile(_ args: [String: Any]) -> [String: Any] {
+        var fields = AssistantProfileFields()
+        if let name = (args["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            fields.name = String(name.prefix(60))
+        }
+        if let text = args["birth_date"] as? String, let date = Self.birthDate(text, calendar: calendar), date < now() {
+            fields.birthday = date
+        } else if let age = Self.int(args["age"]), (1...120).contains(age) {
+            fields.birthday = calendar.date(byAdding: .year, value: -age, to: calendar.startOfDay(for: now()))
+            fields.birthdayFromAge = true
+        }
+        if let sex = (args["sex"] as? String)?.lowercased(), ["male", "female"].contains(sex) {
+            fields.sex = sex
+        }
+        if let h = Self.double(args["height_cm"]), (50...250).contains(h) { fields.heightCm = (h * 10).rounded() / 10 }
+        if let w = Self.double(args["weight_kg"]), (10...300).contains(w) { fields.weightKg = (w * 10).rounded() / 10 }
+        if let list = args["allergens"] as? [String] {
+            fields.allergens = list.compactMap { raw in
+                Allergen(rawValue: raw) ?? Allergen.allCases.first { $0.rawValue.lowercased() == raw.lowercased() }
+            }
+        }
+        guard let state = data.fillProfile(fields) else {
+            return ["error": "set_profile is only available while the first profile is made"]
+        }
+        return state
+    }
+
+    func setConstitutionAnswer(_ args: [String: Any]) -> [String: Any] {
+        let count = AyurvedaConstitutionQuestion.all.count
+        guard let question = Self.int(args["question"]), (1...count).contains(question),
+              let answer = (args["answer"] as? String).flatMap({ AyurvedaDosha(rawValue: $0.lowercased()) }) else {
+            return ["error": "question must be 1...\(count) and answer one of vata/pitta/kapha"]
+        }
+        guard let state = data.answerConstitution(question: question, answer: answer) else {
+            return ["error": "set_constitution_answer is only available while the first profile is made"]
+        }
+        return state
+    }
+
+    static func birthDate(_ text: String, calendar: Calendar) -> Date? {
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
     // MARK: - Confirm, discard, undo

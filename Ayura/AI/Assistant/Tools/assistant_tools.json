@@ -183,6 +183,38 @@
   },
   {
     "type": "function",
+    "name": "set_profile",
+    "description": "Onboarding only. Fill in the new profile as soon as the person says something: it appears on screen at once, with no confirmation. Send only the fields you just heard; later calls change them. Convert to centimetres and kilograms yourself. The result lists what is still missing.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "birth_date": { "type": "string", "description": "YYYY-MM-DD, when the person gives a date." },
+        "age": { "type": "integer", "minimum": 1, "maximum": 120, "description": "When the person gives only an age." },
+        "sex": { "type": "string", "enum": ["male", "female"] },
+        "height_cm": { "type": "number", "minimum": 50, "maximum": 250 },
+        "weight_kg": { "type": "number", "minimum": 10, "maximum": 300 },
+        "allergens": { "type": "array", "items": { "type": "string", "enum": ["Celery", "Cereals containing gluten", "Cereals containing gluten (barley)", "Cereals containing gluten (oats)", "Cereals containing gluten (rye)", "Crustaceans", "Eggs", "Fish", "Low Sodium", "Milk", "Molluscs", "Mustard", "Nuts", "Nuts (Brazil nuts)", "Nuts (almonds)", "Nuts (cashews)", "Nuts (chestnuts)", "Nuts (coconut)", "Nuts (hazelnuts)", "Nuts (macadamia nuts)", "Nuts (pecans)", "Nuts (pine nuts)", "Nuts (pistachio nuts)", "Nuts (walnuts)", "Peanuts", "Sesame seeds", "Soybeans", "Sulphur dioxide/sulphites"] }, "description": "The full list of the person's allergies; an empty list means none." }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "type": "function",
+    "name": "set_constitution_answer",
+    "description": "Onboarding only. After each of the 12 constitution questions, record the option the person chose (the dosha of that option). It shows on screen at once. The result says which question is next.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "question": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "answer": { "type": "string", "enum": ["vata", "pitta", "kapha"] }
+      },
+      "required": ["question", "answer"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "type": "function",
     "name": "find_practice",
     "description": "Find the app's guided practices (breathing, meditation, relaxation) by goal or name.",
     "parameters": { "type": "object", "properties": { "query": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 10 } }, "required": ["query"], "additionalProperties": false }

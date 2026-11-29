@@ -393,6 +393,45 @@ nonisolated final class AssistantToolsTests: XCTestCase {
 
     // MARK: - Real catalogue
 
+    @MainActor func testOnboardingFillsTheProfileCardLive() async throws {
+        let draft = AssistantOnboardingProfile()
+        let fixedNow = Date(timeIntervalSince1970: 1_795_000_000)
+        draft.now = { fixedNow }
+        let box = AssistantToolbox(data: AssistantProfileOnboardingDataSource(draft: draft))
+        box.now = { fixedNow }
+
+        let first = OnDeviceEngine.object(await box.call("set_profile", arguments: #"{"name":"Maya","age":34}"#))
+        XCTAssertEqual(first["status"] as? String, "on_screen")
+        XCTAssertEqual(draft.name, "Maya")
+        XCTAssertEqual(draft.age, 34)
+        XCTAssertTrue(draft.birthdayFromAge)
+        XCTAssertTrue(box.pending.isEmpty, "nothing waits for a confirmation")
+        XCTAssertEqual(first["missing"] as? [String], ["sex", "height_cm", "weight_kg", "allergens (optional)"])
+
+        _ = await box.call("set_profile", arguments: #"{"sex":"female","height_cm":168.4,"weight_kg":61,"allergens":["Peanuts","milk","nonsense"]}"#)
+        XCTAssertTrue(draft.canCreate)
+        XCTAssertEqual(draft.allergens, [.peanuts, .milk])
+        // A correction replaces the value.
+        _ = await box.call("set_profile", arguments: #"{"height_cm":170}"#)
+        XCTAssertEqual(draft.heightCm, 170)
+        let bad = OnDeviceEngine.object(await box.call("set_profile", arguments: #"{"height_cm":900}"#))
+        XCTAssertEqual(draft.heightCm, 170, "out of range is ignored")
+        XCTAssertEqual(bad["status"] as? String, "on_screen")
+
+        for q in 1...11 {
+            let r = OnDeviceEngine.object(await box.call("set_constitution_answer", arguments: #"{"question":\#(q),"answer":"pitta"}"#))
+            XCTAssertEqual(r["next_question"] as? Int, q + 1)
+        }
+        XCTAssertNil(draft.constitutionResult)
+        let last = OnDeviceEngine.object(await box.call("set_constitution_answer", arguments: #"{"question":12,"answer":"vata"}"#))
+        XCTAssertEqual(last["constitution"] as? String, AyurvedaConstitutionResult.from(answers: Array(repeating: .pitta, count: 11) + [.vata]).label)
+        XCTAssertNotNil(draft.constitutionDraft)
+
+        // Everywhere else the tools do nothing.
+        let elsewhere = OnDeviceEngine.object(await Self.toolbox(MemoryData(foods: [])).call("set_profile", arguments: #"{"name":"X"}"#))
+        XCTAssertNotNil(elsewhere["error"])
+    }
+
     @MainActor func testSearchOnRealCatalogue() async throws {
         var context: ModelContext?
         for _ in 0..<1200 {
