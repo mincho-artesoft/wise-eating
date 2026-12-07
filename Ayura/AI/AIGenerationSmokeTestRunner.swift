@@ -3,6 +3,7 @@ import Foundation
 import FoundationModels
 import SwiftData
 import Darwin
+import os
 
 @available(iOS 26.0, *)
 @MainActor
@@ -42,34 +43,41 @@ enum AIGenerationSmokeTestRunner {
         let error: String?
     }
 
-    private static let reportName = "ai-generation-smoke-report.json"
+    private static var reportName = "ai-generation-smoke-report.json"
+    private static var activeSource: GenerationSource = .onDevice
     private static let testProfilePrefix = "AI Generation Test — "
 
     static func run(container: ModelContainer) async {
         let arguments = ProcessInfo.processInfo.arguments
         let group = argumentValue(after: "-aiSmokeGroup", in: arguments) ?? "all"
+        let sourceArg = argumentValue(after: "-aiSmokeSource", in: arguments) ?? "onDevice"
+        let standardOnly = arguments.contains("-aiSmokeStandardOnly")
         let shouldReset = arguments.contains("-aiSmokeReset")
-        print("AI_SMOKE|BEGIN|group=\(group)|availability=\(SystemLanguageModel.default.availability)")
+        activeSource = (sourceArg.lowercased() == "openai") ? .openAI : .onDevice
+        reportName = "ai-generation-smoke-report-\(activeSource.rawValue).json"
+        print("AI_SMOKE|BEGIN|source=\(activeSource.rawValue)|group=\(group)|standardOnly=\(standardOnly)|availability=\(SystemLanguageModel.default.availability)")
 
-        guard case .available = SystemLanguageModel.default.availability else {
-            writeReport([CaseRecord(
-                id: "availability",
-                generator: "Apple Foundation Models",
-                variant: "device",
-                startedAt: .now,
-                finishedAt: .now,
-                status: "failed",
-                inputJSON: "{}",
-                outputJSON: nil,
-                validation: [:],
-                error: "SystemLanguageModel unavailable: \(SystemLanguageModel.default.availability)"
-            )])
-            finish(group: group)
+        if activeSource == .onDevice {
+            guard case .available = SystemLanguageModel.default.availability else {
+                writeReport([CaseRecord(
+                    id: "availability",
+                    generator: "Apple Foundation Models",
+                    variant: "device",
+                    startedAt: .now,
+                    finishedAt: .now,
+                    status: "failed",
+                    inputJSON: "{}",
+                    outputJSON: nil,
+                    validation: [:],
+                    error: "SystemLanguageModel unavailable: \(SystemLanguageModel.default.availability)"
+                )])
+                finish(group: group)
+            }
         }
 
-        let context = ModelContext(container)
-        context.autosaveEnabled = false
-        cleanupInterruptedTests(in: context)
+        let context = container.mainContext
+        try? SearchIndexStore.shared.rebuildIndexIfNeeded(context: context, force: true)
+        cleanupInterruptedTests(in: container)
         let initialFoodIDs = Set(
             ((try? context.fetch(FetchDescriptor<FoodItem>())) ?? []).map(\.id)
         )
@@ -79,7 +87,7 @@ enum AIGenerationSmokeTestRunner {
 
         let profiles: (standard: Profile, ayurvedic: Profile)
         do {
-            profiles = try makeProfiles(in: context)
+            profiles = try makeProfiles(in: container)
         } catch {
             writeReport([CaseRecord(
                 id: "profile-setup",
@@ -96,10 +104,13 @@ enum AIGenerationSmokeTestRunner {
             finish(group: group)
         }
 
-        var records = shouldReset ? [] : readReport()
-        records.removeAll { group == "all" || groupForCase($0.id) == group }
+        let requestedGroups = Set(group.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) })
+        let runGroup: (String) -> Bool = { name in group == "all" || requestedGroups.contains(name) }
 
-        if group == "all" || group == "food" {
+        var records = shouldReset ? [] : readReport()
+        records.removeAll { runGroup(groupForCase($0.id)) }
+
+        if runGroup("food") {
             let generator = AIFoodDetailGenerator(container: container)
             records.append(await capture(
                 id: "food-standard",
@@ -122,29 +133,31 @@ enum AIGenerationSmokeTestRunner {
             })
             persist(records)
 
-            records.append(await capture(
-                id: "food-ayurvedic",
-                generator: "Food detail",
-                variant: "ayurvedic",
-                input: CaseInput(
-                    entryPoint: "AIFoodDetailGenerator.generateDetailsRetrying",
-                    values: ["foodName=Ghee"],
-                    structure: nil,
-                    profile: nil,
-                    note: "Same complete schema as regular food, with traditional fields populated when established."
-                )
-            ) {
-                let dto = try await generator.generateDetailsRetrying(
-                    for: "Ghee",
-                    ctx: context,
-                    onLog: logger("food-ayurvedic")
-                )
-                return (dto, foodValidation(dto))
-            })
-            persist(records)
+            if !standardOnly {
+                records.append(await capture(
+                    id: "food-ayurvedic",
+                    generator: "Food detail",
+                    variant: "ayurvedic",
+                    input: CaseInput(
+                        entryPoint: "AIFoodDetailGenerator.generateDetailsRetrying",
+                        values: ["foodName=Ghee"],
+                        structure: nil,
+                        profile: nil,
+                        note: "Same complete schema as regular food, with traditional fields populated when established."
+                    )
+                ) {
+                    let dto = try await generator.generateDetailsRetrying(
+                        for: "Ghee",
+                        ctx: context,
+                        onLog: logger("food-ayurvedic")
+                    )
+                    return (dto, foodValidation(dto))
+                })
+                persist(records)
+            }
         }
 
-        if group == "all" || group == "recipe" {
+        if runGroup("recipe") {
             records.append(await recipeCase(
                 id: "recipe-standard",
                 name: "Mediterranean chicken and rice bowl",
@@ -154,18 +167,20 @@ enum AIGenerationSmokeTestRunner {
                 context: context
             ))
             persist(records)
-            records.append(await recipeCase(
-                id: "recipe-ayurvedic",
-                name: "Mung dal kitchari",
-                variant: "ayurvedic",
-                profile: profiles.ayurvedic,
-                container: container,
-                context: context
-            ))
-            persist(records)
+            if !standardOnly {
+                records.append(await recipeCase(
+                    id: "recipe-ayurvedic",
+                    name: "Mung dal kitchari",
+                    variant: "ayurvedic",
+                    profile: profiles.ayurvedic,
+                    container: container,
+                    context: context
+                ))
+                persist(records)
+            }
         }
 
-        if group == "all" || group == "menu" {
+        if runGroup("menu") {
             records.append(await menuCase(
                 id: "menu-standard",
                 prompts: ["Balanced Mediterranean lunch", "High protein", "Avoid nuts"],
@@ -175,18 +190,20 @@ enum AIGenerationSmokeTestRunner {
                 context: context
             ))
             persist(records)
-            records.append(await menuCase(
-                id: "menu-ayurvedic",
-                prompts: ["Warm Vata-pacifying Ayurvedic dinner", "Easy to digest", "Avoid nuts"],
-                variant: "ayurvedic",
-                profile: profiles.ayurvedic,
-                container: container,
-                context: context
-            ))
-            persist(records)
+            if !standardOnly {
+                records.append(await menuCase(
+                    id: "menu-ayurvedic",
+                    prompts: ["Warm Vata-pacifying Ayurvedic dinner", "Easy to digest", "Avoid nuts"],
+                    variant: "ayurvedic",
+                    profile: profiles.ayurvedic,
+                    container: container,
+                    context: context
+                ))
+                persist(records)
+            }
         }
 
-        if group == "all" || group == "meal" {
+        if runGroup("meal") {
             let structure = [1: ["Breakfast", "Lunch", "Dinner"]]
             records.append(await mealPlanCase(
                 id: "meal-plan-standard",
@@ -198,19 +215,21 @@ enum AIGenerationSmokeTestRunner {
                 context: context
             ))
             persist(records)
-            records.append(await mealPlanCase(
-                id: "meal-plan-ayurvedic",
-                prompts: ["One-day Vata-pacifying Ayurvedic meal plan", "Warm and easy to digest"],
-                structure: structure,
-                variant: "ayurvedic",
-                profile: profiles.ayurvedic,
-                container: container,
-                context: context
-            ))
-            persist(records)
+            if !standardOnly {
+                records.append(await mealPlanCase(
+                    id: "meal-plan-ayurvedic",
+                    prompts: ["One-day Vata-pacifying Ayurvedic meal plan", "Warm and easy to digest"],
+                    structure: structure,
+                    variant: "ayurvedic",
+                    profile: profiles.ayurvedic,
+                    container: container,
+                    context: context
+                ))
+                persist(records)
+            }
         }
 
-        if group == "all" || group == "exercise" {
+        if runGroup("exercise") {
             let generator = AIExerciseDetailGenerator(container: container)
             records.append(await capture(
                 id: "exercise-standard",
@@ -232,29 +251,31 @@ enum AIGenerationSmokeTestRunner {
                 return (dto, exerciseValidation(dto, expectsYoga: false))
             })
             persist(records)
-            records.append(await capture(
-                id: "exercise-yoga",
-                generator: "Exercise detail",
-                variant: "yoga",
-                input: CaseInput(
-                    entryPoint: "AIExerciseDetailGenerator.generateDetails",
-                    values: ["exerciseName=Tree Pose (Vrikshasana)"],
-                    structure: nil,
-                    profile: nil,
-                    note: "The generator must additionally populate Sanskrit, family, breath, drishti, contraindications, and dosha fields."
-                )
-            ) {
-                let dto = try await generator.generateDetails(
-                    for: "Tree Pose (Vrikshasana)",
-                    ctx: context,
-                    onLog: logger("exercise-yoga")
-                )
-                return (dto, exerciseValidation(dto, expectsYoga: true))
-            })
-            persist(records)
+            if !standardOnly {
+                records.append(await capture(
+                    id: "exercise-yoga",
+                    generator: "Exercise detail",
+                    variant: "yoga",
+                    input: CaseInput(
+                        entryPoint: "AIExerciseDetailGenerator.generateDetails",
+                        values: ["exerciseName=Tree Pose (Vrikshasana)"],
+                        structure: nil,
+                        profile: nil,
+                        note: "The generator must additionally populate Sanskrit, family, breath, drishti, contraindications, and dosha fields."
+                    )
+                ) {
+                    let dto = try await generator.generateDetails(
+                        for: "Tree Pose (Vrikshasana)",
+                        ctx: context,
+                        onLog: logger("exercise-yoga")
+                    )
+                    return (dto, exerciseValidation(dto, expectsYoga: true))
+                })
+                persist(records)
+            }
         }
 
-        if group == "all" || group == "workout" {
+        if runGroup("workout") {
             records.append(await workoutCase(
                 id: "workout-standard",
                 prompts: ["30-minute beginner full-body strength workout", "No equipment"],
@@ -264,18 +285,20 @@ enum AIGenerationSmokeTestRunner {
                 context: context
             ))
             persist(records)
-            records.append(await workoutCase(
-                id: "workout-yoga",
-                prompts: ["30-minute gentle Vata-pacifying evening yoga session", "Beginner friendly"],
-                variant: "yoga",
-                profile: profiles.ayurvedic,
-                container: container,
-                context: context
-            ))
-            persist(records)
+            if !standardOnly {
+                records.append(await workoutCase(
+                    id: "workout-yoga",
+                    prompts: ["30-minute gentle Vata-pacifying evening yoga session", "Beginner friendly"],
+                    variant: "yoga",
+                    profile: profiles.ayurvedic,
+                    container: container,
+                    context: context
+                ))
+                persist(records)
+            }
         }
 
-        if group == "all" || group == "training" {
+        if runGroup("training") {
             records.append(await trainingPlanCase(
                 id: "training-plan-standard",
                 prompts: ["Beginner full-body strength", "No equipment"],
@@ -286,20 +309,22 @@ enum AIGenerationSmokeTestRunner {
                 context: context
             ))
             persist(records)
-            records.append(await trainingPlanCase(
-                id: "training-plan-yoga",
-                prompts: ["Gentle Vata-pacifying yoga", "Evening recovery", "Beginner friendly"],
-                structure: [1: ["Evening Yoga"]],
-                variant: "yoga",
-                profile: profiles.ayurvedic,
-                container: container,
-                context: context
-            ))
-            persist(records)
+            if !standardOnly {
+                records.append(await trainingPlanCase(
+                    id: "training-plan-yoga",
+                    prompts: ["Gentle Vata-pacifying yoga", "Evening recovery", "Beginner friendly"],
+                    structure: [1: ["Evening Yoga"]],
+                    variant: "yoga",
+                    profile: profiles.ayurvedic,
+                    container: container,
+                    context: context
+                ))
+                persist(records)
+            }
         }
 
         cleanup(
-            in: context,
+            in: container,
             initialFoodIDs: initialFoodIDs,
             initialExerciseIDs: initialExerciseIDs,
             profileIDs: [profiles.standard.id, profiles.ayurvedic.id]
@@ -503,7 +528,16 @@ enum AIGenerationSmokeTestRunner {
         let inputJSON = encodeString(input)
         print("AI_SMOKE|INPUT|\(id)|\(inputJSON)")
         do {
-            let (output, validation) = try await operation()
+            let failureLock: OSAllocatedUnfairLock<Error?>? = activeSource == .openAI ? OSAllocatedUnfairLock(initialState: nil) : nil
+            let (output, validation) = try await GenerationSource.$current.withValue(activeSource) {
+                try await GenerationSource.$onlineFailure.withValue(failureLock) {
+                    let result = try await operation()
+                    if let onlineErr = failureLock?.withLock({ $0 }) {
+                        throw onlineErr
+                    }
+                    return result
+                }
+            }
             let outputJSON = encodeString(output)
             print("AI_SMOKE|OUTPUT|\(id)|\(outputJSON)")
             return CaseRecord(
@@ -566,14 +600,11 @@ enum AIGenerationSmokeTestRunner {
     }
 
     private static func makeProfiles(
-        in context: ModelContext
+        in container: ModelContainer
     ) throws -> (standard: Profile, ayurvedic: Profile) {
+        let writer = try CombinedStoreFactory.makeUserWriteContext(from: container)
         let birthday = Calendar.current.date(byAdding: .year, value: -35, to: Date())
             ?? Date(timeIntervalSince1970: 0)
-        let vitamins = try context.fetch(FetchDescriptor<Vitamin>())
-        let minerals = try context.fetch(FetchDescriptor<Mineral>())
-        let priorityVitamins = vitamins.filter { ["vitC", "vitD"].contains($0.key) }
-        let priorityMinerals = minerals.filter { ["magnesium", "iron"].contains($0.key) }
 
         func make(_ suffix: String) -> Profile {
             Profile(
@@ -582,17 +613,19 @@ enum AIGenerationSmokeTestRunner {
                 gender: "Female",
                 weight: 68,
                 height: 172,
-                priorityVitamins: priorityVitamins,
-                priorityMinerals: priorityMinerals,
+                priorityVitamins: [],
+                priorityMinerals: [],
                 allergens: [.nuts]
             )
         }
         let standard = make("Standard")
         let ayurvedic = make("Ayurvedic")
-        context.insert(standard)
-        context.insert(ayurvedic)
-        try context.save()
+        writer.insert(standard)
+        writer.insert(ayurvedic)
+        try writer.save()
 
+        let standardID = standard.id
+        let ayurvedicID = ayurvedic.id
         AyurvedaConstitutionStore.save(
             AyurvedaConstitutionDraft(
                 source: .selfDeclared,
@@ -600,9 +633,12 @@ enum AIGenerationSmokeTestRunner {
                 declaredTypeID: "vata",
                 questionnaireAnswers: []
             ),
-            for: ayurvedic.id
+            for: ayurvedicID
         )
-        return (standard, ayurvedic)
+        let main = container.mainContext
+        let fetchedStandard = try main.fetch(FetchDescriptor<Profile>(predicate: #Predicate { $0.id == standardID })).first!
+        let fetchedAyurvedic = try main.fetch(FetchDescriptor<Profile>(predicate: #Predicate { $0.id == ayurvedicID })).first!
+        return (fetchedStandard, fetchedAyurvedic)
     }
 
     private static func snapshot(_ profile: Profile) -> ProfileSnapshot {
@@ -657,27 +693,39 @@ enum AIGenerationSmokeTestRunner {
             existingWorkouts: nil,
             preCreatedItemID: nil
         )
+        if let writer = try? CombinedStoreFactory.makeUserWriteContext(from: context.container),
+           let writerProfile = try? CatalogReferenceResolver.userProfile(id: profile.id, context: writer) {
+            let job = AIGenerationJob(profile: writerProfile, inputParams: params, jobType: type)
+            writer.insert(job)
+            try? writer.save()
+            let jobID = job.id
+            if let fetched = (try? context.fetch(FetchDescriptor<AIGenerationJob>(predicate: #Predicate { $0.id == jobID })))?.first {
+                return fetched
+            }
+        }
         let job = AIGenerationJob(profile: profile, inputParams: params, jobType: type)
         context.insert(job)
         try? context.save()
         return job
     }
 
-    private static func cleanupInterruptedTests(in context: ModelContext) {
-        let profiles = (try? context.fetch(FetchDescriptor<Profile>())) ?? []
+    private static func cleanupInterruptedTests(in container: ModelContainer) {
+        guard let writer = try? CombinedStoreFactory.makeUserWriteContext(from: container) else { return }
+        let profiles = (try? writer.fetch(FetchDescriptor<Profile>())) ?? []
         for profile in profiles where profile.name.hasPrefix(testProfilePrefix) {
             AyurvedaConstitutionStore.delete(profileID: profile.id)
-            context.delete(profile)
+            writer.delete(profile)
         }
-        try? context.save()
+        try? writer.save()
     }
 
     private static func cleanup(
-        in context: ModelContext,
+        in container: ModelContainer,
         initialFoodIDs: Set<UUID>,
         initialExerciseIDs: Set<UUID>,
         profileIDs: [UUID]
     ) {
+        guard let context = try? CombinedStoreFactory.makeUserWriteContext(from: container) else { return }
         let jobs = (try? context.fetch(FetchDescriptor<AIGenerationJob>())) ?? []
         for job in jobs where job.profile.map({ profileIDs.contains($0.id) }) == true {
             context.delete(job)
@@ -699,7 +747,7 @@ enum AIGenerationSmokeTestRunner {
         }
         do {
             try context.save()
-            try SearchIndexStore.shared.rebuildIndexIfNeeded(context: context, force: true)
+            try SearchIndexStore.shared.rebuildIndexIfNeeded(context: container.mainContext, force: true)
         } catch {
             print("AI_SMOKE|CLEANUP_ERROR|\(error.localizedDescription)")
         }

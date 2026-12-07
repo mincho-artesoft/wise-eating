@@ -186,7 +186,7 @@ struct MealPlanEditorView: View {
     @State private var choosingGenerationSource = false
 
     var body: some View {
-        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+        editorContent.assistantGenerationEntry(profile: profile, actionTitle: "Generate meal plan", isPresented: $choosingGenerationSource, run: handleAITap)
     }
 
     @ViewBuilder private var editorContent: some View {
@@ -621,24 +621,6 @@ struct MealPlanEditorView: View {
                 )
             }
             .id(FocusableField.minAge)
-            if (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) && isAIButtonEnabledGlobally{
-                let mealPlanPrompts = allPrompts.filter { $0.type == .mealPlan }
-                
-                if !mealPlanPrompts.isEmpty {
-                    promptsSection
-                }
-                
-                Button {
-                    path.append(NavigationTarget.promptEditor)
-                } label: {
-                    Label("New Prompt", systemImage: "plus.bubble")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-                .padding(.vertical, 10)
-                .glassCardStyle(cornerRadius: 20)
-                .foregroundColor(effectManager.currentGlobalAccentColor)
-            }
         }
         .padding()
         .glassCardStyle(cornerRadius: 20)

@@ -1017,12 +1017,16 @@ final class AITrainingPlanGenerator {
             try Task.checkCancellation()
             let newID = UUID()
             try Task.checkCancellation()
-            let model = ExerciseItem(id: newID, name: finalName, description: dto.desc, metValue: dto.metValue, isUserAdded: false, muscleGroups: dto.muscleGroups, minimalAgeMonths: dto.minimalAgeMonths)
+            let writer = try CombinedStoreFactory.makeUserWriteContext(from: ctx.container)
+            let model = ExerciseItem(id: newID, name: finalName, description: dto.desc, metValue: dto.metValue, isUserAdded: true, muscleGroups: dto.muscleGroups, minimalAgeMonths: dto.minimalAgeMonths)
             try Task.checkCancellation()
-            ctx.insert(model)
+            writer.insert(model)
             try Task.checkCancellation()
-            try ctx.save()
+            try writer.save()
             emit("    - ✅ Created and saved new ExerciseItem '\(model.name)'", onLog)
+            if let fetched = try? ctx.fetch(FetchDescriptor<ExerciseItem>(predicate: #Predicate { $0.id == newID })).first {
+                return fetched
+            }
             return model
         } catch {
             emit("    - ❌ Failed to create ExerciseItem for '\(name)': \(error.localizedDescription)", onLog)

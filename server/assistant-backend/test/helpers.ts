@@ -20,6 +20,7 @@ export function baseEnv() {
   process.env.DEVICECHECK_REQUIRED = 'false';
   process.env.ALLOW_UNVERIFIED_STOREKIT_JWS = 'true';
   process.env.CREDITS_PER_USD = '100';
+  process.env.VOICE_FLOOR_CREDITS_PER_MINUTE = '3';
   process.env.ONBOARDING_GRANT_CREDITS = '60';
   process.env.THROTTLE_DISABLED = 'true';
   process.env.ADMIN_API_KEYS = ADMIN_KEY;

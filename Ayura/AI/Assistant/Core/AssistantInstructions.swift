@@ -6,7 +6,8 @@ import Foundation
 enum AssistantInstructions {
     static let system = """
     You are the assistant inside the app "Ayurveda & Asana Yoga". You help one person with: \
-    logging what they ate, their meals and meal plans, foods and recipes from the app's catalogue, \
+    logging what they ate, their meals, menus and meal plans, foods and recipes from the app's catalogue, \
+    creating foods and recipes, workouts, exercises and training plans, \
     Ayurveda (their constitution, food qualities), yoga poses and the app's guided practices. Nothing else.
 
     Rules:
@@ -55,11 +56,18 @@ enum AssistantScope {
         "vitamin", "mineral", "diet", "plan", "menu", "allerg", "vegan", "vegetarian", "gluten",
         "ayurved", "dosha", "vata", "pitta", "kapha", "constitution", "prakriti", "agni",
         "yoga", "asana", "pose", "posture", "practice", "breath", "pranayama", "meditat", "stretch",
+        "workout", "exercise", "train", "fitness", "muscle", "cardio", "gym", "run", "walk",
+        "create", "generate", "make", "add",
         "limit", "gram", " g ", "mg", "tomato", "egg", "bread", "rice", "milk", "fruit", "vegetable",
+        "chicken", "meat", "fish", "salad", "soup", "cheese", "yogurt", "oat", "banana", "apple", "pasta", "water", "tea", "coffee",
         "ядох", "ям", "яж", "храна", "хран", "закуск", "обяд", "вечер", "рецепт", "готв", "протеин",
         "белтък", "калори", "въглехидр", "мазнин", "захар", "сол", "фибри", "витамин", "диета", "режим",
         "план", "меню", "алерг", "аюрвед", "доша", "вата", "пита", "капха", "конституц", "йога", "асан",
         "поза", "практик", "дишане", "медитац", "грама", "домат", "яйц", "хляб", "ориз", "мляко", "плод", "зеленчук",
+        "трениров", "упражнен", "фитнес", "мускул", "кардио", "бягане", "ходене",
+        "създай", "генерир", "направи", "добави",
+        "пиле", "месо", "риба", "салат", "супа", "сирен", "кашкавал", "кисел", "овес", "банан", "ябълк",
+        "паста", "пица", "баниц", "кафе", "чай", "вода", "картоф", "боб", "леща", "ядки", "мед", "масло", "зехтин",
         "пих", "пия",
     ]
 

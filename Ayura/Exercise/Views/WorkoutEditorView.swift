@@ -234,7 +234,7 @@ struct WorkoutEditorView: View {
     @State private var choosingGenerationSource = false
 
     var body: some View {
-        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+        editorContent.assistantGenerationEntry(profile: profile, actionTitle: "Generate workout", name: $name, promptPlaceholder: "e.g., Full body strength...", isPresented: $choosingGenerationSource, run: handleAITap)
     }
 
     @ViewBuilder private var editorContent: some View {
@@ -333,8 +333,7 @@ struct WorkoutEditorView: View {
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: .aiWorkoutJobCompleted)) { notification in
-                guard !hasUserMadeEdits,
-                      let userInfo = notification.userInfo,
+                guard let userInfo = notification.userInfo,
                       let completedJobID = userInfo["jobID"] as? UUID,
                       completedJobID == self.runningGenerationJobID else {
                     return
@@ -583,22 +582,6 @@ struct WorkoutEditorView: View {
                     .font(.system(size: 16))
                 }
                 .id(FocusableField.minAge)
-                if (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) && isAIButtonEnabledGlobally{
-                    let workoutPrompts = allPrompts.filter { $0.type == .workout }
-                    if !workoutPrompts.isEmpty {
-                        promptsSection
-                    }
-                    Button {
-                        path.append(NavigationTarget.promptEditor)
-                    } label: {
-                        Label("New Prompt", systemImage: "plus.bubble")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity, alignment: .center)
-                    }
-                    .padding(.vertical, 10)
-                    .glassCardStyle(cornerRadius: 20)
-                    .foregroundColor(effectManager.currentGlobalAccentColor)
-                }
             }
             .padding()
             .glassCardStyle(cornerRadius: 20)

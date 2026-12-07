@@ -56,6 +56,11 @@ struct SubscriptionView: View {
                             VStack(spacing: 20) {
                                 BaseSubscriptionView()
                                 AssistantCreditsPurchasesSection()
+                                VStack(spacing: 12) {
+                                    OfferCodeRedeemButton()
+                                }
+                                .padding()
+                                .glassCardStyle(cornerRadius: 20)
                             }
                             .padding(.horizontal)
                             .padding(.top, 10)

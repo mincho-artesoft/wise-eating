@@ -585,8 +585,11 @@ struct NutritionsDetailView: View {
                             onGenerateWithAI: {
                                 dismissMealActionMenu()
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                                    isShowingDailyAIGenerator = true
-                                    navBarIsHiden = true
+                                    if FeatureFlags.voiceAssistant {
+                                        isShowingAssistant = true
+                                    } else {
+                                        choosingGenerationSource = true
+                                    }
                                 }
                             },
                             onScanBarcode: {

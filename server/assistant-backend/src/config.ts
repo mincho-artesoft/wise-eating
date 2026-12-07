@@ -56,7 +56,7 @@ export const config = {
   // Credits ------------------------------------------------------------------
   /** Credits charged per US dollar of OpenAI cost (the margin lives here). */
   get creditsPerUSD() {
-    return num('CREDITS_PER_USD', 100);
+    return num('CREDITS_PER_USD', 300);
   },
   get onboardingGrantCredits() {
     return num('ONBOARDING_GRANT_CREDITS', 60);
@@ -70,7 +70,7 @@ export const config = {
   },
   /** Charged per started minute of voice when reported usage is lower. */
   get voiceFloorCreditsPerMinute() {
-    return num('VOICE_FLOOR_CREDITS_PER_MINUTE', 3);
+    return num('VOICE_FLOOR_CREDITS_PER_MINUTE', 9);
   },
   get voiceSessionMaxMinutes() {
     return num('VOICE_SESSION_MAX_MINUTES', 20);

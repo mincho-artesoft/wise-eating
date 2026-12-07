@@ -26,12 +26,10 @@ struct SubscriptionCard: View {
                     Text(product.displayPrice)
                         .font(.title2.weight(.semibold))
                     
-                    if !isActive, manager.eligibleTrialIDs.contains(product.id), let intro = product.subscription?.introductoryOffer {
-                        let plural = intro.period.value > 1
-                        let unit = intro.period.unit.noun(plural: plural).lowercased()
-                        Text("\(intro.period.value) \(unit) free")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundColor(.orange)
+                    if !isActive, let offerText = manager.introOfferLabel(for: product) {
+                        Text(offerText)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(manager.eligibleTrialIDs.contains(product.id) ? .orange : .blue)
                             .padding(.top, 2)
                     }
                 }
@@ -46,8 +44,9 @@ struct SubscriptionCard: View {
                     .foregroundColor(isSelected ? effectManager.currentGlobalAccentColor : Color(.systemGray3))
                     .animation(.easeInOut(duration: 0.2), value: isSelected)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 18)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 14)
             .glassCardStyle(cornerRadius: 12)
             .overlay(
                 RoundedRectangle(cornerRadius: 12)

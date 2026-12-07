@@ -10,16 +10,86 @@ struct SafariView: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
 }
 
+struct OfferCodeRedeemButton: View {
+    @ObservedObject private var manager = SubscriptionManager.shared
+    @ObservedObject private var effectManager = EffectManager.shared
+    @State private var redeeming = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        redemptionButton
+            .accessibilityIdentifier("subscription.redeemCode")
+            .alert(String(localized: "In-App Purchases"), isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
+    }
+
+    @ViewBuilder
+    private var redemptionButton: some View {
+        let button = Button {
+            redeeming = true
+        } label: {
+            Label(String(localized: "Redeem Offer Code"), systemImage: "giftcard")
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundStyle(effectManager.currentGlobalAccentColor)
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(effectManager.currentGlobalAccentColor.opacity(0.12), in: Capsule())
+                .overlay(Capsule().stroke(effectManager.currentGlobalAccentColor.opacity(0.38)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+
+        if #available(iOS 27, macCatalyst 27, *) {
+            button.offerCodeRedemption(options: [], isPresented: $redeeming) { result in
+                switch result {
+                case .success(let verification):
+                    Task { await manager.completeOfferRedemption(verification) }
+                case .failure(let error):
+                    showError(error)
+                }
+            }
+        } else {
+            button.offerCodeRedemption(isPresented: $redeeming) { result in
+                switch result {
+                case .success:
+                    Task { await manager.refreshAfterOfferRedemption() }
+                case .failure(let error):
+                    showError(error)
+                }
+            }
+        }
+    }
+
+    private func showError(_ error: Error) {
+        if case StoreKitError.userCancelled = error { return }
+        errorMessage = error.localizedDescription
+    }
+}
+
 struct SubscriptionListView: View {
     let title: String
     let products: [Product]
     @Binding var selectedProductID: String?
     @StateObject private var manager = SubscriptionManager.shared
     @State private var presentedURL: URL?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
     @ObservedObject private var effectManager = EffectManager.shared
 
     private let privacyPolicyURL = URL(string: "https://www.ayurveda-asana-yoga.wise-eating.com/privacy")!
+
+    private var cardColumns: [GridItem] {
+        if horizontalSizeClass == .regular && products.count >= 2 {
+            return [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+        }
+        return [GridItem(.flexible())]
+    }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -35,7 +105,7 @@ struct SubscriptionListView: View {
                 
                 // 2. Subscription Cards Section
                 VStack(spacing: 12) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 240))], spacing: 12) {
+                    LazyVGrid(columns: cardColumns, spacing: 12) {
                         ForEach(products) { product in
                             let isActive = manager.purchasedProductIDs.contains(product.id)
                             let isSelectedOrActive = isActive || product.id == selectedProductID
@@ -71,8 +141,10 @@ struct SubscriptionListView: View {
                 // 2.5 One-Time AI Credit Packs
                 AssistantCreditsPurchasesSection()
                 
-                // 3. Links Section
+                // 3. Links & Offer Code Section
                 VStack(spacing: 16) {
+                    OfferCodeRedeemButton()
+
                     HStack {
                         Button { Task { await manager.openManageSubscriptions() } } label: {
                             Label("Manage Subscription", systemImage: "creditcard")
@@ -173,7 +245,15 @@ struct SubscriptionListView: View {
                 Button {
                     Task { await manager.purchase(product) }
                 } label: {
-                    let label = manager.eligibleTrialIDs.contains(product.id) ? "Start Free Trial" : "Subscribe Now"
+                    let label: String = {
+                        if manager.eligibleTrialIDs.contains(product.id) {
+                            return String(localized: "Start Free Trial")
+                        } else if manager.eligibleIntroOfferIDs.contains(product.id) {
+                            return String(localized: "Claim Offer")
+                        } else {
+                            return String(localized: "Subscribe Now")
+                        }
+                    }()
                     Text(label)
                         .font(.headline.weight(.semibold))
                         .padding(.vertical, 12)
@@ -181,6 +261,12 @@ struct SubscriptionListView: View {
                         .foregroundColor(effectManager.isLightRowTextColor ? .black : .white)
                         .background(effectManager.currentGlobalAccentColor)
                         .cornerRadius(10)
+                }
+
+                if let offerText = manager.introOfferLabel(for: product) {
+                    Text(offerText)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(manager.eligibleTrialIDs.contains(product.id) ? .orange : .blue)
                 }
                 
                 if let subscription = product.subscription {

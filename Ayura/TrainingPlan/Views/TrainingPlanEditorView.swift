@@ -232,7 +232,7 @@ struct TrainingPlanEditorView: View {
     @State private var choosingGenerationSource = false
 
     var body: some View {
-        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+        editorContent.assistantGenerationEntry(profile: profile, actionTitle: "Generate training plan", isPresented: $choosingGenerationSource, run: handleAITap)
     }
 
     @ViewBuilder private var editorContent: some View {
@@ -495,23 +495,6 @@ struct TrainingPlanEditorView: View {
                 )
             }
             .id(FocusableField.minAge)
-            if (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) && isAIButtonEnabledGlobally{
-                let workoutPrompts = allPrompts.filter { $0.type == .trainingPlan }
-                
-                if !workoutPrompts.isEmpty {
-                    promptsSection
-                }
-                Button {
-                    path.append(NavigationTarget.promptEditor)
-                } label: {
-                    Label("New Prompt", systemImage: "plus.bubble")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-                .padding(.vertical, 10)
-                .glassCardStyle(cornerRadius: 20)
-                .foregroundColor(effectManager.currentGlobalAccentColor)
-            }
         }
         .padding()
         .glassCardStyle(cornerRadius: 20)

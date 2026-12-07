@@ -212,7 +212,7 @@ struct ExerciseItemEditorView: View {
     @State private var choosingGenerationSource = false
 
     var body: some View {
-        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+        editorContent.assistantGenerationEntry(profile: profile, actionTitle: "Generate exercise", name: $name, promptPlaceholder: "e.g., Bulgarian split squat...", isPresented: $choosingGenerationSource, run: handleAITap)
     }
 
     @ViewBuilder private var editorContent: some View {
@@ -272,8 +272,7 @@ struct ExerciseItemEditorView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .aiExerciseDetailJobCompleted)) { notification in
-            guard !hasUserMadeEdits,
-                  let userInfo = notification.userInfo,
+            guard let userInfo = notification.userInfo,
                   let completedJobID = userInfo["jobID"] as? UUID,
                   completedJobID == self.runningGenerationJobID else {
                 return

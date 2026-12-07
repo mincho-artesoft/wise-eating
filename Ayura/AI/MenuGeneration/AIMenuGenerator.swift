@@ -201,13 +201,14 @@ final class AIMenuGenerator {
               summaryBlock.count > "Summary: ".count else { return false }
 
         let rawStepLines = stepsBlock.split(separator: "\n", omittingEmptySubsequences: true)
-        guard rawStepLines.count >= 5, rawStepLines.count <= 12 else { return false }
+        guard rawStepLines.count >= 3, rawStepLines.count <= 12 else { return false }
 
         for (idx, raw) in rawStepLines.enumerated() {
             let line = raw.trimmingCharacters(in: .whitespaces)
-            let expected = "\(idx + 1))"
-            if !line.hasPrefix(expected) { return false }
-            if line.count <= expected.count + 1 { return false }
+            let expectedParen = "\(idx + 1))"
+            let expectedDot = "\(idx + 1)."
+            if !line.hasPrefix(expectedParen) && !line.hasPrefix(expectedDot) { return false }
+            if line.count <= expectedParen.count + 1 { return false }
         }
         return true
     }

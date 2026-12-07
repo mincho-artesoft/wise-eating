@@ -22,7 +22,7 @@ struct AIPlanGenerationView: View {
     @State private var choosingGenerationSource = false
 
     var body: some View {
-        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: startJobAndDismiss)
+        editorContent.assistantGenerationEntry(profile: profile, actionTitle: "Generate meal plan", isPresented: $choosingGenerationSource, run: startJobAndDismiss)
     }
 
     @ViewBuilder private var editorContent: some View {

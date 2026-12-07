@@ -80,52 +80,26 @@ final class AssistantCreditsStore: ObservableObject {
 
 /// Credits for the online assistant: the balance, what they pay for, the packs.
 struct AssistantCreditsView: View {
-    @ObservedObject private var store = AssistantCreditsStore.shared
     @ObservedObject private var backend = AssistantBackendClient.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    HStack {
-                        Text("Balance")
-                        Spacer()
-                        AssistantCreditsBadge(credits: backend.wallet?.exactCredits)
-                    }
-                } footer: {
-                    Text("Credits pay for the online assistant (OpenAI): voice conversations, plans, recipes and reading photos. The on-device assistant stays free.")
-                }
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 20) {
+                    AssistantCreditsPurchasesSection()
 
-                Section {
-                    if store.packs.isEmpty {
-                        Text("Credit packs are not available yet.").foregroundStyle(.secondary)
+                    VStack(spacing: 12) {
+                        OfferCodeRedeemButton()
                     }
-                    ForEach(store.packs, id: \.id) { product in
-                        Button {
-                            Task { await store.buy(product) }
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(product.displayName)
-                                    Text(product.description).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text(product.displayPrice).bold()
-                            }
-                        }
-                        .disabled(store.isBuying)
-                    }
-                } header: {
-                    Text("Credit packs")
-                } footer: {
-                    Text("One-time purchases. Paid plans also include monthly AI credits (No Ads: 100/mo, Advanced: 250/mo, Premium: 500/mo).")
+                    .padding()
+                    .glassCardStyle(cornerRadius: 20)
                 }
-
-                if let message = store.message {
-                    Section { Text(message) }
-                }
+                .padding(.horizontal)
+                .padding(.top, 12)
+                .padding(.bottom, 32)
             }
+            .background { ThemeBackgroundView().ignoresSafeArea() }
             .navigationTitle(Text("AI credits"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -133,18 +107,38 @@ struct AssistantCreditsView: View {
                 }
             }
             .task {
-                await store.load()
                 _ = try? await backend.refreshWallet()
             }
         }
     }
 }
 
-/// Inline AI credit packs section shown directly in the Plans view.
+/// Inline AI credit packs section shown directly in the Plans view,
+/// styled after Realtime-GPT-Assistant's CommerceCatalogRow cards.
 struct AssistantCreditsPurchasesSection: View {
     @ObservedObject private var store = AssistantCreditsStore.shared
     @ObservedObject private var backend = AssistantBackendClient.shared
     @ObservedObject private var effectManager = EffectManager.shared
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var selectedPackID: String?
+
+    private var columns: [GridItem] {
+        if horizontalSizeClass == .regular && store.packs.count >= 2 {
+            return [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+        }
+        return [GridItem(.flexible())]
+    }
+
+    private func creditBadgeLabel(for product: Product) -> String {
+        switch product.id {
+        case AssistantCreditProductID.small:
+            return String(localized: "+300 credits")
+        case AssistantCreditProductID.large:
+            return String(localized: "+1,500 credits")
+        default:
+            return product.displayName
+        }
+    }
 
     var body: some View {
         if AssistantBackendClient.isOpenAIAvailable {
@@ -168,38 +162,106 @@ struct AssistantCreditsPurchasesSection: View {
                         .font(.footnote)
                         .opacity(0.75)
                 } else {
-                    VStack(spacing: 10) {
+                    LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(store.packs, id: \.id) { product in
+                            let isSelected = (selectedPackID ?? store.packs.first?.id) == product.id
                             Button {
-                                Task { await store.buy(product) }
+                                selectedPackID = product.id
                             } label: {
-                                HStack(spacing: 12) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(product.displayName)
-                                            .font(.subheadline.weight(.semibold))
-                                        Text(product.description)
-                                            .font(.caption)
-                                            .opacity(0.8)
-                                            .multilineTextAlignment(.leading)
+                                VStack(alignment: .leading, spacing: 14) {
+                                    HStack(alignment: .top, spacing: 10) {
+                                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                            .fill(Color.green.opacity(0.16))
+                                            .frame(width: 40, height: 40)
+                                            .overlay {
+                                                Image(systemName: "plus")
+                                                    .font(.system(size: 18, weight: .bold))
+                                                    .foregroundStyle(.green)
+                                            }
+
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(product.displayName)
+                                                .font(.headline.weight(.semibold))
+                                                .foregroundStyle(effectManager.currentGlobalAccentColor)
+                                                .lineLimit(2)
+                                                .minimumScaleFactor(0.82)
+
+                                            Text("One-time credit pack")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(effectManager.currentGlobalAccentColor.opacity(0.68))
+                                        }
+
+                                        Spacer(minLength: 0)
+
+                                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                            .font(.headline.weight(.semibold))
+                                            .foregroundStyle(isSelected ? Color.green : effectManager.currentGlobalAccentColor.opacity(0.4))
                                     }
-                                    Spacer()
-                                    Text(product.displayPrice)
-                                        .font(.subheadline.weight(.bold))
-                                        .monospacedDigit()
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .foregroundColor(effectManager.isLightRowTextColor ? .black : .white)
-                                        .background(effectManager.currentGlobalAccentColor)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                                    Text(product.description)
+                                        .font(.footnote)
+                                        .foregroundStyle(effectManager.currentGlobalAccentColor.opacity(0.75))
+                                        .multilineTextAlignment(.leading)
+                                        .fixedSize(horizontal: false, vertical: true)
+
+                                    Spacer(minLength: 0)
+
+                                    HStack(alignment: .lastTextBaseline) {
+                                        Text(product.displayPrice)
+                                            .font(.title3.monospacedDigit().weight(.bold))
+                                            .foregroundStyle(effectManager.currentGlobalAccentColor)
+
+                                        Spacer(minLength: 8)
+
+                                        Text(creditBadgeLabel(for: product))
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(.green)
+                                            .padding(.horizontal, 9)
+                                            .padding(.vertical, 5)
+                                            .background(Color.green.opacity(0.14), in: Capsule())
+                                    }
                                 }
-                                .padding(12)
+                                .padding(14)
+                                .frame(maxWidth: .infinity, minHeight: 152, alignment: .topLeading)
                                 .glassCardStyle(cornerRadius: 14)
+                                .background(
+                                    isSelected ? Color.green.opacity(0.10) : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(
+                                            isSelected ? Color.green.opacity(0.75) : effectManager.currentGlobalAccentColor.opacity(0.16),
+                                            lineWidth: isSelected ? 2 : 1
+                                        )
+                                }
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .disabled(store.isBuying)
                             .opacity(store.isBuying ? 0.6 : 1.0)
                         }
+                    }
+
+                    if let selected = store.packs.first(where: { $0.id == (selectedPackID ?? store.packs.first?.id) }) {
+                        Button {
+                            Task { await store.buy(selected) }
+                        } label: {
+                            HStack(spacing: 8) {
+                                if store.isBuying {
+                                    ProgressView()
+                                        .tint(effectManager.isLightRowTextColor ? .black : .white)
+                                }
+                                Text(String(localized: "Buy \(selected.displayName) — \(selected.displayPrice)"))
+                                    .font(.headline.weight(.semibold))
+                            }
+                            .padding(.vertical, 12)
+                            .frame(maxWidth: .infinity)
+                            .foregroundColor(effectManager.isLightRowTextColor ? .black : .white)
+                            .background(effectManager.currentGlobalAccentColor)
+                            .cornerRadius(10)
+                        }
+                        .disabled(store.isBuying)
                     }
                 }
 
@@ -219,6 +281,7 @@ struct AssistantCreditsPurchasesSection: View {
             .glassCardStyle(cornerRadius: 20)
             .task {
                 await store.load()
+                if selectedPackID == nil { selectedPackID = store.packs.first?.id }
                 _ = try? await backend.refreshWallet()
             }
         }

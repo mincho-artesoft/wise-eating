@@ -576,16 +576,19 @@ struct RootView: View {
             }
             
             
-            if isShowingDailyAIGenerator, let profile = selectedProfile {
-                AIDailyMealGeneratorView(
-                    profile: profile,
-                    date: nutritionChosenDate,
-                    meals: nil,
-                    onJobScheduled: {},
-                    onDismiss: { withAnimation { isShowingDailyAIGenerator = false } }
-                )
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+            Color.clear
+                .frame(width: 0, height: 0)
+                .sheet(isPresented: $isShowingDailyAIGenerator) {
+                    if let profile = selectedProfile {
+                        AssistantSheet(
+                            profile: profile,
+                            day: nutritionChosenDate,
+                            onMakeDayPlan: {
+                                isShowingDailyAIGenerator = false
+                            }
+                        )
+                    }
+                }
             
             if let state = editorState {
                 switch state {

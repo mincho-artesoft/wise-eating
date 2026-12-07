@@ -250,7 +250,7 @@ struct FoodItemMenuEditorView: View {
     @State private var choosingGenerationSource = false
 
     var body: some View {
-        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+        editorContent.assistantGenerationEntry(profile: profile, actionTitle: "Generate menu", isPresented: $choosingGenerationSource, run: handleAITap)
     }
 
     @ViewBuilder private var editorContent: some View {
@@ -682,26 +682,6 @@ struct FoodItemMenuEditorView: View {
                             .font(.caption)
                             .foregroundStyle(effectManager.currentGlobalAccentColor.opacity(0.8))
                             .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    
-                    // +++ ПРОМЯНА: секция за Menu prompts +++
-                    if (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) && isAIButtonEnabledGlobally{
-                        let menuPrompts = allPrompts.filter { $0.type == .menu }
-                        
-                        if !menuPrompts.isEmpty {
-                            promptsSection
-                        }
-                        
-                        Button {
-                            path.append(NavigationTarget.promptEditor)
-                        } label: {
-                            Label("New Prompt", systemImage: "plus.bubble")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity, alignment: .center)
-                        }
-                        .padding(.vertical, 10)
-                        .glassCardStyle(cornerRadius: 20)
-                        .foregroundColor(effectManager.currentGlobalAccentColor)
                     }
                     
                     // --- ALLERGENS + DETAILS ---

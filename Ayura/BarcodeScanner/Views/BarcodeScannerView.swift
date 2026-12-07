@@ -57,7 +57,7 @@ struct BarcodeScannerView: View {
     @State private var choosingGenerationSource = false
 
     var body: some View {
-        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: { if let item = pendingGenerationItem { createNewFoodItemWithAIAndAdd(from: item) } })
+        editorContent.assistantGenerationEntry(profile: profile, actionTitle: "Generate food with AI", isPresented: $choosingGenerationSource, run: { if let item = pendingGenerationItem { createNewFoodItemWithAIAndAdd(from: item) } })
     }
 
     @ViewBuilder private var editorContent: some View {

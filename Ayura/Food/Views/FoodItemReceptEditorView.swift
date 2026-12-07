@@ -237,7 +237,7 @@ struct FoodItemReceptEditorView: View {
     @State private var choosingGenerationSource = false
 
     var body: some View {
-        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+        editorContent.assistantGenerationEntry(profile: profile, actionTitle: "Generate recipe", name: $name, promptPlaceholder: "e.g., High-protein lentil soup...", isPresented: $choosingGenerationSource, run: handleAITap)
     }
 
     @ViewBuilder private var editorContent: some View {
@@ -336,8 +336,7 @@ struct FoodItemReceptEditorView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .aiRecipeJobCompleted)) { notification in
-            guard !hasUserMadeEdits,
-                  let userInfo = notification.userInfo,
+            guard let userInfo = notification.userInfo,
                   let completedJobID = userInfo["jobID"] as? UUID,
                   completedJobID == self.runningGenerationJobID else {
                 return

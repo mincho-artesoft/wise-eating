@@ -252,8 +252,9 @@ final class AIExerciseDetailGenerator {
         - The output MUST be a single non-negative integer months value (no strings, no ranges).
         - Never output 0, and never output 12 unless the exercise is explicitly infant-safe (e.g., crawling/tummy time).
         - For '\(exerciseName)', the minimum age MUST be AT LEAST \(floorMin) months (reason: \(reason)).
+        - For basic bodyweight exercises (squats, lunges, planks, push-ups, stretching, gentle yoga) with no weights, choose a realistic child-safe age around 60–96 months (5–8 years), NOT 16+ years.
         - If this exercise is a heavy barbell or Olympic lift, prefer ≥168 months even if context suggests lower.
-        - If unsure, choose the SAFER (older) age.
+        - If unsure, choose the SAFER (older) age within the realistic category above.
         """
 
         if let sim = similar {

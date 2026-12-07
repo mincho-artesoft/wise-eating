@@ -38,6 +38,8 @@ struct TrainingView: View {
     private let aiButtonPositionKey = "floatingTrainingAIButtonPosition"
     
     @State private var isShowingDailyAIGenerator = false
+    @State private var isShowingAssistant = false
+    @State private var choosingPlanAfterAssistant = false
     
     // --- Prompt State ---
     @Query(sort: \Prompt.creationDate, order: .reverse) private var allPrompts: [Prompt]
@@ -307,7 +309,23 @@ struct TrainingView: View {
     @State private var choosingGenerationSource = false
 
     var body: some View {
-        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+        editorContent
+            .generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+            .sheet(isPresented: $isShowingAssistant, onDismiss: {
+                if choosingPlanAfterAssistant {
+                    choosingPlanAfterAssistant = false
+                    choosingGenerationSource = true
+                }
+            }) {
+                AssistantSheet(
+                    profile: profile,
+                    day: chosenDate,
+                    onMakeDayPlan: {
+                        isShowingAssistant = false
+                        choosingPlanAfterAssistant = true
+                    }
+                )
+            }
     }
 
     @ViewBuilder private var editorContent: some View {
@@ -390,7 +408,7 @@ struct TrainingView: View {
                             !isShowingTrainingPlanPicker &&
                             trainingPlanDraftForEditor == nil &&
                             !isShowingDailyAIGenerator &&
-                            (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) &&
+                            (FeatureFlags.voiceAssistant || GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) &&
                             isAIButtonEnabledGlobally{
                             AIButton(geometry: geometry)
                         }
@@ -968,7 +986,11 @@ struct TrainingView: View {
                             onGenerateWithAI: {
                                 dismissTrainingActionMenu()
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                                    isShowingDailyAIGenerator = true
+                                    if FeatureFlags.voiceAssistant {
+                                        isShowingAssistant = true
+                                    } else {
+                                        choosingGenerationSource = true
+                                    }
                                 }
                             },
                             onNodesTapped: {
@@ -1304,7 +1326,11 @@ struct TrainingView: View {
                     saveAIButtonPosition()
                 } else {
                     // Тап (без реален drag)
-                    choosingGenerationSource = true
+                    if FeatureFlags.voiceAssistant {
+                        isShowingAssistant = true
+                    } else {
+                        choosingGenerationSource = true
+                    }
                 }
                 
                 aiIsDragging = false

@@ -7,6 +7,12 @@ import SwiftUI
 struct AssistantSheet: View {
     let profile: Profile
     let day: Date
+    var navigationTitle: LocalizedStringKey = "Assistant"
+    var actionTitle: LocalizedStringKey = "Make a plan for this day"
+    var promptPlaceholder: LocalizedStringKey = "Type a message"
+    var hintText: LocalizedStringKey? = nil
+    var showActionButton: Bool = true
+    var onSubmitDirectGeneration: ((String, GenerationSource) -> Void)? = nil
     let onMakeDayPlan: () -> Void
 
     @Environment(\.modelContext) private var modelContext
@@ -38,13 +44,18 @@ struct AssistantSheet: View {
                         voice: voice,
                         online: onlineEnabled,
                         draft: $draft,
+                        actionTitle: actionTitle,
+                        promptPlaceholder: promptPlaceholder,
+                        hintText: hintText,
+                        showActionButton: showActionButton,
+                        onSubmitDirectGeneration: onSubmitDirectGeneration,
                         onMakeDayPlan: onMakeDayPlan
                     )
                 } else {
                     ProgressView()
                 }
             }
-            .navigationTitle(Text("Assistant"))
+            .navigationTitle(Text(navigationTitle))
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .top) {
                 if AssistantBackendClient.isOpenAIAvailable {
@@ -126,6 +137,11 @@ struct AssistantConversationView: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var showCredits = false
     @State private var hasStartedVoiceInput = false
+    var actionTitle: LocalizedStringKey = "Make a plan for this day"
+    var promptPlaceholder: LocalizedStringKey = "Type a message"
+    var hintText: LocalizedStringKey? = nil
+    var showActionButton: Bool = true
+    var onSubmitDirectGeneration: ((String, GenerationSource) -> Void)? = nil
     let onMakeDayPlan: () -> Void
 
     private var lists: [AssistantPendingAction] { session.pending.filter(\.isFoodList) }
@@ -210,8 +226,10 @@ struct AssistantConversationView: View {
         .onChange(of: speech.state) { old, new in
             // Recognition ended (the person stopped, or it finished): send it.
             if old == .listening, new != .listening {
-                let text = speech.transcript
-                if !text.isEmpty { Task { await session.send(text) } }
+                let text = speech.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty {
+                    handleSubmittedText(text)
+                }
             }
         }
     }
@@ -246,7 +264,12 @@ struct AssistantConversationView: View {
 
     private var planActions: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if AssistantOnboardingOffer.firstPlanRequested {
+            if let hintText {
+                Text(hintText)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if onSubmitDirectGeneration == nil, AssistantOnboardingOffer.firstPlanRequested {
                 Button {
                     AssistantOnboardingOffer.firstPlanRequested = false
                     Task { await session.send(String(localized: "Make my first day plan for tomorrow, for my constitution, allergies and constraints.")) }
@@ -256,12 +279,14 @@ struct AssistantConversationView: View {
                 }
                 .buttonStyle(.borderedProminent)
             }
-            Button(action: onMakeDayPlan) {
-                Label { Text("Make a plan for this day") } icon: { Image(systemName: "sparkles") }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+            if showActionButton {
+                Button(action: onMakeDayPlan) {
+                    Label { Text(actionTitle) } icon: { Image(systemName: "sparkles") }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.top, 4)
             }
-            .buttonStyle(.borderedProminent)
-            .padding(.top, 4)
             Text("A wellness and food-logging tool, not medical advice.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -285,7 +310,7 @@ struct AssistantConversationView: View {
             }
             .accessibilityLabel(isListening ? Text("Stop listening") : Text("Speak"))
 
-            if online {
+            if online && onSubmitDirectGeneration == nil {
                 Button { showPhotoConsent = true } label: {
                     Image(systemName: "camera.circle.fill").font(.system(size: 30))
                 }
@@ -304,7 +329,7 @@ struct AssistantConversationView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
             } else {
-                TextField(String(localized: "Type a message"), text: $draft, axis: .vertical)
+                TextField(promptPlaceholder, text: $draft, axis: .vertical)
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...4)
                     .submitLabel(.send)
@@ -335,7 +360,7 @@ struct AssistantConversationView: View {
     private var isListening: Bool { speech.state == .listening || voice.state == .live || voice.state == .connecting }
 
     private func startListening() {
-        if online {
+        if online && onSubmitDirectGeneration == nil {
             Task { await voice.start(purpose: "assistant", session: session) }
         } else {
             Task { await speech.start() }
@@ -343,8 +368,22 @@ struct AssistantConversationView: View {
     }
 
     private func sendDraft() {
-        let text = draft
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         draft = ""
+        guard !text.isEmpty else { return }
+        handleSubmittedText(text)
+    }
+
+    private func handleSubmittedText(_ text: String) {
+        if let onSubmitDirectGeneration {
+            let source: GenerationSource = online ? .openAI : .onDevice
+            if source == .openAI, let wallet = AssistantBackendClient.shared.wallet, wallet.credits < 2 {
+                session.needsCredits = true
+                return
+            }
+            onSubmitDirectGeneration(text, source)
+            return
+        }
         Task { await session.send(text) }
     }
 }

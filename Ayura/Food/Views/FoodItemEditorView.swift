@@ -210,7 +210,7 @@ struct FoodItemEditorView: View {
     @State private var choosingGenerationSource = false
 
     var body: some View {
-        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+        editorContent.assistantGenerationEntry(profile: profile, actionTitle: "Generate food details", name: $name, promptPlaceholder: "e.g., Chicken soup, Banitsa...", isPresented: $choosingGenerationSource, run: handleAITap)
     }
 
     @ViewBuilder private var editorContent: some View {
@@ -282,8 +282,7 @@ struct FoodItemEditorView: View {
            .onChange(of: itemDescription) { _, _ in hasUserMadeEdits = true }
            .onChange(of: selectedPhoto) { _, _ in hasUserMadeEdits = true }
            .onReceive(NotificationCenter.default.publisher(for: .aiFoodDetailJobCompleted)) { notification in
-                      guard !hasUserMadeEdits,
-                            let userInfo = notification.userInfo,
+                      guard let userInfo = notification.userInfo,
                             let completedJobID = userInfo["jobID"] as? UUID,
                             completedJobID == self.runningGenerationJobID else {
                           return

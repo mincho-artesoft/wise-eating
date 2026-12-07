@@ -209,6 +209,29 @@ class AIFoodDetailGenerator {
                     if let failure = GenerationSource.onlineFailure?.withLock({ $0 }) { throw failure }
                     lastError = error
                     onLog?("  ⚠️ \(step) failed on attempt \(attempt): \(error.localizedDescription)")
+
+                    // If Apple's on-device model refuses an optional single-nutrient step (e.g. lycopene),
+                    // fall back to a zero nutrient value instead of retrying 30x and failing the whole recipe/food.
+                    let errLower = error.localizedDescription.lowercased()
+                    if GenerationSource.current == .onDevice,
+                       attempt >= 2,
+                       (errLower.contains("refused") || errLower.contains("guardrail") || errLower.contains("safety")),
+                       let fieldMatch = prompt.range(of: #"field '([A-Za-z0-9_]+)'"#, options: .regularExpression),
+                       let unitMatch = prompt.range(of: #"unit:\s*'([^']+)'"#, options: .regularExpression) {
+                        let fieldStr = String(prompt[fieldMatch])
+                            .replacingOccurrences(of: "field '", with: "")
+                            .replacingOccurrences(of: "'", with: "")
+                        let unitStr = String(prompt[unitMatch])
+                            .replacingOccurrences(of: "unit:", with: "")
+                            .trimmingCharacters(in: .whitespaces)
+                            .replacingOccurrences(of: "'", with: "")
+                        let fallbackJSON = #"{"\#(fieldStr)":{"value":0,"unit":"\#(unitStr)"}}"#
+                        if let data = fallbackJSON.data(using: .utf8),
+                           let decoded = try? JSONDecoder().decode(T.self, from: data) {
+                            onLog?("  🛟 \(step): on-device refusal → using 0 \(unitStr) fallback")
+                            return decoded
+                        }
+                    }
                     
                     if attempt >= salvageAfter, let salvage = salvage {
                         onLog?("  🛟 \(step): switching to salvage mode (narrow schema)…")
@@ -331,11 +354,10 @@ class AIFoodDetailGenerator {
 
         Rules:
         - Do not substitute a related species, color, preparation, extract, or supplement.
-        - Ayurveda values are review-required estimates. Prefer conservative/neutral values when evidence is weak.
-        - Dosha, agniEffect, and digestibility values MUST be integers in -2...2.
+        - For every edible food, populate meaningful traditional Ayurvedic estimates: doshaVata, doshaPitta, doshaKapha (-2...2; avoid leaving all three as 0 unless truly tridoshic/neutral), agniEffect (-2...2), digestibility (-2...2), rasa (1–2 tastes), virya (heating or cooling), vipaka (sweet, sour, or pungent), gunas (2–3 qualities), and recommended seasons/timeOfDay when applicable.
         - Use only the vocabularies stated in the schema guides for rasa, virya, vipaka, and gunas.
         - Do not make medical-treatment claims.
-        - Return every schema field. Use empty strings/arrays only where the guide explicitly permits them.
+        - Return every schema field.
         """
         
         // 3) Паралелни задачи без директен capture на similarFood
