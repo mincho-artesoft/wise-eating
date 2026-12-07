@@ -142,7 +142,7 @@ struct NodeEditorView: View {
                 .glassCardStyle(cornerRadius: 20)
 
             Spacer()
-            Text(nodeToEdit == nil ? "New Node" : "Edit Node").font(.headline)
+            Text(nodeToEdit == nil ? LocalizedStringKey("New Node") : LocalizedStringKey("Edit Node")).font(.headline)
             Spacer()
 
             Button("Save") {

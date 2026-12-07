@@ -410,7 +410,7 @@ struct ProfileEditorView: View {
              .foregroundStyle(effectManager.currentGlobalAccentColor)
          
          tagPicker(label: String(localized: "Vitamins"), selection: $selectedVitIDs, items: allVitamins, menu: .vitamin) { vitamin in
-             "\(vitamin.name) (\(vitamin.abbreviation))"
+             "\(vitamin.displayName) (\(vitamin.abbreviation))"
          }
          .glassCardStyle(cornerRadius: 20)
      }
@@ -423,7 +423,7 @@ struct ProfileEditorView: View {
              .foregroundStyle(effectManager.currentGlobalAccentColor)
 
          tagPicker(label: String(localized: "Minerals"), selection: $selectedMinIDs, items: allMinerals, menu: .mineral) { mineral in
-             "\(mineral.name) (\(mineral.symbol))"
+             "\(mineral.displayName) (\(mineral.symbol))"
          }
          .glassCardStyle(cornerRadius: 20)
      }
@@ -935,11 +935,11 @@ struct ProfileEditorView: View {
          switch openMenu {
          case .vitamin:
              dropdownMenu(selection: $selectedVitIDs, items: allVitamins) { vitamin in
-                 "\(vitamin.name) (\(vitamin.abbreviation))"
+                 "\(vitamin.displayName) (\(vitamin.abbreviation))"
              }
          case .mineral:
              dropdownMenu(selection: $selectedMinIDs, items: allMinerals) { mineral in
-                 "\(mineral.name) (\(mineral.symbol))"
+                 "\(mineral.displayName) (\(mineral.symbol))"
              }
          case .allergen:
              dropdownMenu(selection: $selectedAllergens, items: Allergen.allCases, label: { $0.displayName })

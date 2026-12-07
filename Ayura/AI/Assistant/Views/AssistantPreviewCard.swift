@@ -38,9 +38,6 @@ struct AssistantPreviewCard: View {
                         .accessibilityLabel(Text("Remove"))
                     }
                 }
-                Text("You can change these later in Settings → Dietary constraints.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             } else {
                 ForEach(action.lines, id: \.self) { line in
                     Text(line).font(.subheadline)

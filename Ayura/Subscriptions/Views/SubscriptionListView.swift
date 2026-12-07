@@ -68,6 +68,9 @@ struct SubscriptionListView: View {
                 .padding()
                 .glassCardStyle(cornerRadius: 20)
                 
+                // 2.5 One-Time AI Credit Packs
+                AssistantCreditsPurchasesSection()
+                
                 // 3. Links Section
                 VStack(spacing: 16) {
                     HStack {

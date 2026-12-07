@@ -812,14 +812,29 @@ extension CalendarViewModel {
                 let vitamins = allVitamins.filter { payload.priorityVitaminIDs.contains($0.id) }
                 let minerals = allMinerals.filter { payload.priorityMineralIDs.contains($0.id) }
                 
+                let vitaminRefs = CatalogReferenceResolver.splitVitamins(vitamins)
+                let mineralRefs = CatalogReferenceResolver.splitMinerals(minerals)
+                let userVitaminIDs = Set(vitaminRefs.stored.map(\.id))
+                let userMineralIDs = Set(mineralRefs.stored.map(\.id))
+                let localVitamins: [Vitamin]
+                let localMinerals: [Mineral]
+                do {
+                    localVitamins = userVitaminIDs.isEmpty ? [] : try context.fetch(FetchDescriptor<Vitamin>()).filter { userVitaminIDs.contains($0.id) }
+                    localMinerals = userMineralIDs.isEmpty ? [] : try context.fetch(FetchDescriptor<Mineral>()).filter { userMineralIDs.contains($0.id) }
+                } catch {
+                    print("Could not load nutrients for calendar recovery: \(error)")
+                    continue
+                }
                 for meal in payload.meals where meal.modelContext == nil { context.insert(meal) }
 
                 let newProfile = Profile(
                     name: payload.name, birthday: payload.birthday, gender: payload.gender, weight: payload.weight, height: payload.height,
                     meals: payload.meals,
-                    calendarID: calendar.calendarIdentifier, priorityVitamins: vitamins, priorityMinerals: minerals,
+                    calendarID: calendar.calendarIdentifier, priorityVitamins: localVitamins, priorityMinerals: localMinerals,
                     allergens: payload.allergens, photoData: nil
                 )
+                newProfile.priorityVitaminIDs = vitaminRefs.catalogIDs
+                newProfile.priorityMineralIDs = mineralRefs.catalogIDs
                 newProfile.id = profileUUID
 
                 context.insert(newProfile)

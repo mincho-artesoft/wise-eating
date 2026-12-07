@@ -305,7 +305,7 @@ final class AIMenuGenerator {
         let ing = topIngredientHints(items).joined(separator: ", ")
         let hints = budgetedJoin(prompts, maxChars: 200)
 
-        let session = LanguageModelSession(instructions: decoratedNameInstructions())
+        let session = GenerationModelSession(instructions: decoratedNameInstructions())
         let prompt = """
         Canonical slot: \(canonicalSlot)
         Key ingredients: \(ing.isEmpty ? "n/a" : ing)
@@ -368,7 +368,7 @@ final class AIMenuGenerator {
         try Task.checkCancellation()
 
         // === ЕТАП 1: Канонично име ===
-        let nameSession = LanguageModelSession(instructions: nameInstructions())
+        let nameSession = GenerationModelSession(instructions: nameInstructions())
         let namePrompt  = nameUserPrompt(prompts: promptsSafe)
         emitLog("LLM name-prompt → \(namePrompt)", onLog: onLog)
         try Task.checkCancellation()
@@ -438,7 +438,7 @@ final class AIMenuGenerator {
         // === ЕТАП 3: Описание + време (строго валидирано) ===
         emitLog("🚀 Етап 3: Генериране на описание и време…", onLog: onLog)
 
-        let detailsSession = LanguageModelSession(instructions: detailsInstructions())
+        let detailsSession = GenerationModelSession(instructions: detailsInstructions())
         let ingredientListForPrompt = previewItems
             .map { "\($0.name) (\(Int(($0.grams).rounded())) g)" }
             .joined(separator: ", ")

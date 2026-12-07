@@ -178,12 +178,18 @@ struct MealPlanEditorView: View {
         !showAlert &&
         openMenu == .none &&
         foodItemToView == nil &&
-        GlobalState.aiAvailability != .deviceNotEligible &&
+        (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) &&
         isAIButtonEnabledGlobally
     }
     
     // MARK: - Body
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+    }
+
+    @ViewBuilder private var editorContent: some View {
         NavigationStack(path: $path) {
             ZStack {
                 ThemeBackgroundView().ignoresSafeArea()
@@ -459,7 +465,7 @@ struct MealPlanEditorView: View {
                 .glassCardStyle(cornerRadius: 20)
             
             Spacer()
-            Text(planToEdit == nil && sourceAIGenerationJobID == nil ? "New Meal Plan" : "Edit Meal Plan").font(.headline)
+            Text(planToEdit == nil && sourceAIGenerationJobID == nil ? LocalizedStringKey("New Meal Plan") : LocalizedStringKey("Edit Meal Plan")).font(.headline)
             Spacer()
             
             Button("Save", action: savePlan)
@@ -615,7 +621,7 @@ struct MealPlanEditorView: View {
                 )
             }
             .id(FocusableField.minAge)
-            if GlobalState.aiAvailability != .deviceNotEligible && isAIButtonEnabledGlobally{
+            if (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) && isAIButtonEnabledGlobally{
                 let mealPlanPrompts = allPrompts.filter { $0.type == .mealPlan }
                 
                 if !mealPlanPrompts.isEmpty {
@@ -1186,7 +1192,7 @@ struct MealPlanEditorView: View {
         NotificationCenter.default.post(name: .snoozeAds, object: nil)
         
         // 1. Проверка за наличност на AI (Apple Intelligence статус)
-        guard ensureAIAvailableOrShowMessage() else { return }
+        guard GenerationSource.current == .openAI || ensureAIAvailableOrShowMessage() else { return }
         
         // 2. Събираме кои ястия трябва да се генерират (както досега)
         let mealsToGenerate = days.reduce(into: [Int: [String]]()) { result, day in
@@ -1236,7 +1242,7 @@ struct MealPlanEditorView: View {
         // 5. Абонамент / реклами gateway
         
         // 5.1 Платен план – без реклами
-        if !AdsConfiguration.shouldShowAds {
+        if GenerationSource.current == .openAI || !AdsConfiguration.shouldShowAds {
             print("💎 Premium user: Skipping ad for meal plan generation.")
             startMealPlanAIGeneration(
                 mealsToGenerate: mealsToGenerate,
@@ -1366,7 +1372,7 @@ struct MealPlanEditorView: View {
                     saveAIButtonPosition()
                 } else {
                     // Тап (без реален drag)
-                    handleAITap()
+                    choosingGenerationSource = true
                 }
                 
                 aiIsDragging = false

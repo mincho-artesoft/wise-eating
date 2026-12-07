@@ -304,7 +304,13 @@ struct TrainingView: View {
             .sorted { $0.rawValue < $1.rawValue }
     }
     
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+    }
+
+    @ViewBuilder private var editorContent: some View {
         ZStack {
             ZStack {
                 viewWithLifeCycle
@@ -384,7 +390,7 @@ struct TrainingView: View {
                             !isShowingTrainingPlanPicker &&
                             trainingPlanDraftForEditor == nil &&
                             !isShowingDailyAIGenerator &&
-                            GlobalState.aiAvailability != .deviceNotEligible &&
+                            (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) &&
                             isAIButtonEnabledGlobally{
                             AIButton(geometry: geometry)
                         }
@@ -1298,7 +1304,7 @@ struct TrainingView: View {
                     saveAIButtonPosition()
                 } else {
                     // Тап (без реален drag)
-                    handleAITap()
+                    choosingGenerationSource = true
                 }
                 
                 aiIsDragging = false
@@ -1347,7 +1353,7 @@ struct TrainingView: View {
         NotificationCenter.default.post(name: .snoozeAds, object: nil)
         
         // 1. Проверка за наличност на AI (като при ExerciseItemEditorView)
-        guard ensureAIAvailableOrShowMessage() else { return }
+        guard GenerationSource.current == .openAI || ensureAIAvailableOrShowMessage() else { return }
         
         // 2. Подготовка на данните за генериране (ПРЕДИ рекламите)
         let workoutsToGenerate = dailyTrainings.reduce(into: [Int: [String]]()) { result, training in
@@ -1392,7 +1398,7 @@ struct TrainingView: View {
         // 3. Логика за АБОНАМЕНТ / РЕКЛАМИ (копи/пейст от ExerciseItemEditorView)
         
         // 3.1 Платен план – без реклами
-        if !AdsConfiguration.shouldShowAds {
+        if GenerationSource.current == .openAI || !AdsConfiguration.shouldShowAds {
             print("💎 Premium user: Skipping ad.")
             startTrainingPlanAIGeneration(
                 workoutsToGenerate: workoutsToGenerate,
@@ -1937,7 +1943,7 @@ struct TrainingView: View {
                                                     .font(.caption)
                                             }
                                             VStack(alignment: .leading, spacing: 5) {
-                                                Text(item.name)
+                                                Text(item.displayName)
                                                 ExerciseAyurvedaSearchResultChips(item: item)
                                             }
                                             Spacer()

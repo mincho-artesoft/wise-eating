@@ -219,7 +219,7 @@ final class AITrainingPlanGenerator {
             """
         }
         
-        let session = LanguageModelSession(instructions: instructions)
+        let session = GenerationModelSession(instructions: instructions)
         
         var allAtoms: [String] = []
         for single in prompts {
@@ -357,7 +357,7 @@ final class AITrainingPlanGenerator {
         structural: [String], qualitative: [String], included: [String],
         onLog: (@Sendable (String) -> Void)?
     ) async -> (tags: [AITrainingContextTag], headwords: [String]) {
-        let session = LanguageModelSession(instructions: Instructions {
+        let session = GenerationModelSession(instructions: Instructions {
             """
             Identify primary training themes. Classify each into a `kind`:
             - `trainingType`: style (strength, cardio, HIIT, flexibility).
@@ -385,7 +385,7 @@ final class AITrainingPlanGenerator {
     }
     
     private func aiGenerateExercisePaletteForContext(profile: Profile, context: AITrainingContextTag, onLog: (@Sendable (String) -> Void)?) async -> [String] {
-        let session = LanguageModelSession(instructions: Instructions {
+        let session = GenerationModelSession(instructions: Instructions {
            """
            Generate 15–25 common, specific exercises for a training context.
            - Names must be specific (use clear, standard exercise names; avoid vague categories).
@@ -459,7 +459,7 @@ final class AITrainingPlanGenerator {
         TASK: Generate the plan now according to ALL rules.
         """
         
-        let session = LanguageModelSession(instructions: Instructions { rules })
+        let session = GenerationModelSession(instructions: Instructions { rules })
         emit("  -> Sending contextual prompt to AI for full plan generation...", onLog)
         
         do {
@@ -929,7 +929,7 @@ final class AITrainingPlanGenerator {
         let requests = prompts.isEmpty ? "(no extra requests)" : prompts.map { "- \($0)" }.joined(separator: "\n")
         try Task.checkCancellation()
         
-        let session = LanguageModelSession(instructions: Instructions {
+        let session = GenerationModelSession(instructions: Instructions {
             """
             You are a certified personal trainer creating a multi-day workout plan.
             - Generate ONLY the missing workouts specified in the PLAN STRUCTURE.
@@ -1061,7 +1061,7 @@ final class AITrainingPlanGenerator {
     }
     
     private func aiGenerateExerciseVariants(for exerciseName: String, count: Int, onLog: (@Sendable (String) -> Void)?) async -> [String] {
-        let session = LanguageModelSession(instructions: Instructions {
+        let session = GenerationModelSession(instructions: Instructions {
                """
                You generate distinct, realistic variations of a given exercise or muscle group.
                - Return exactly the requested number of variations.
@@ -1085,7 +1085,7 @@ final class AITrainingPlanGenerator {
     
     private func aiExtractRequestedExercises(from prompts: [String], onLog: (@Sendable (String) -> Void)?) async -> (included: [String], excluded: [String]) {
         guard !prompts.isEmpty else { return ([], []) }
-        let session = LanguageModelSession(instructions: Instructions {
+        let session = GenerationModelSession(instructions: Instructions {
                """
                You extract specific exercise names from user prompts into two lists: `includedExercises` and `excludedExercises`.
                - Normalize names (singular/plural and casing).
@@ -1112,7 +1112,7 @@ final class AITrainingPlanGenerator {
         var interpreted = InterpretedTrainingPrompts()
         let availableDays = workoutsToFill.keys.sorted()
         for prompt in prompts {
-            let session = LanguageModelSession(instructions: Instructions {
+            let session = GenerationModelSession(instructions: Instructions {
                 """
                 You are an expert prompt analyzer for workout plans. Classify the user's prompt into ONE of two categories:
                 - `structuralRequest`: If the prompt specifies WHAT to do, WHEN, or WHERE.
@@ -1154,7 +1154,7 @@ final class AITrainingPlanGenerator {
     private func aiFixAtomsAndExercises(originalPrompts: [String], atoms: [String], included: [String], excluded: [String], onLog: (@Sendable (String) -> Void)?) async -> (directives: [String], included: [String], excluded: [String]) {
         guard !originalPrompts.isEmpty else { return (atoms, included, excluded) }
         let instructions = Instructions { "You reconcile atomic training directives with raw prompts and exercise lists." }
-        let session = LanguageModelSession(instructions: instructions)
+        let session = GenerationModelSession(instructions: instructions)
         let prompt = "RAW_PROMPTS:\n\(originalPrompts.joined(separator: "\n"))\n\nCURRENT_ATOMIC_DIRECTIVES:\n\(atoms.joined(separator: "\n"))\n\nCURRENT_INCLUDED_EXERCISES:\n\(included)\nCURRENT_EXCLUDED_EXERCISES:\n\(excluded)"
         do {
             try Task.checkCancellation()

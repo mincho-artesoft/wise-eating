@@ -16,13 +16,14 @@ struct SettingsView: View {
     @ObservedObject private var effectManager = EffectManager.shared
     @ObservedObject private var adsConsent = AdsConsentManager.shared
 
+    @AppStorage(AppLanguage.preferenceKey) private var language = ""
+
     @AppStorage(NotificationManager.appNotificationsEnabledKey)
     private var appNotificationsEnabled = true
 
     @State private var notificationPermissionLoaded = false
     @State private var notificationsAuthorized = false
     @State private var showingImagePicker = false
-    @State private var constraintsProfileID: UUID?
     @State private var inputImage: UIImage?
     @State private var imageToReplace: UIImage?
     
@@ -43,14 +44,26 @@ struct SettingsView: View {
                     .padding(.horizontal)
                 }
 
-                if FeatureFlags.voiceAssistant, let profileID = AyurvedaConstitutionStore.activeProfileID ?? profiles.first?.id {
-                    Button {
-                        constraintsProfileID = profileID
-                    } label: {
-                        Label("Dietary constraints", systemImage: "list.bullet.clipboard")
+                HStack {
+                    Label("App language", systemImage: "globe")
+                    Spacer()
+                    Picker("App language", selection: Binding(
+                        get: { language },
+                        set: { selection in
+                            AppLanguage.apply(selection)
+                            language = selection
+                        }
+                    )) {
+                        Text("Default").tag("")
+                        ForEach(AppLanguage.supported, id: \.self) { identifier in
+                            Text(verbatim: AppLanguage.name(for: identifier)).tag(identifier)
+                        }
                     }
-                    .padding(.horizontal)
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("appLanguagePicker")
                 }
+                .padding(.horizontal)
 
                 Divider().padding(.horizontal)
 
@@ -152,7 +165,7 @@ struct SettingsView: View {
                                             Label("Delete", systemImage: "trash")
                                         }
                                     } else {
-                                        Text(theme.name).font(.subheadline)
+                                        Text(LocalizedStringKey(theme.name)).font(.subheadline)
                                     }
                                 }
                         }
@@ -183,13 +196,6 @@ struct SettingsView: View {
             )
         )
         .foregroundColor(effectManager.currentGlobalAccentColor)
-        .sheet(isPresented: Binding(
-            get: { constraintsProfileID != nil },
-            set: { if !$0 { constraintsProfileID = nil } })) {
-            if let id = constraintsProfileID {
-                NavigationStack { DietaryConstraintsView(profileID: id) }
-            }
-        }
         .sheet(isPresented: $showingImagePicker) {
             ImagePicker(selectedImage: $inputImage)
         }

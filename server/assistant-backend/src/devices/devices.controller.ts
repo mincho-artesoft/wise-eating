@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Device } from '@prisma/client';
@@ -31,7 +32,8 @@ export class DevicesController {
   @Post('devices/challenge')
   @HttpCode(200)
   challenge() {
-    return { challenge: this.devices.challenges.issue() };
+    // Older app versions request a challenge before registering.
+    return { challenge: randomBytes(32).toString('base64') };
   }
 
   @Public()

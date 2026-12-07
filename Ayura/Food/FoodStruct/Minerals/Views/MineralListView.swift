@@ -48,7 +48,7 @@ struct MineralListView: View {
             return minerals
         }
         return minerals.filter { mineral in
-            mineral.name.lowercased().contains(searchText.lowercased())
+            mineral.displayName.localizedCaseInsensitiveContains(searchText) || mineral.name.localizedCaseInsensitiveContains(searchText)
         }
     }
 

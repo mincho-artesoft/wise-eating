@@ -48,6 +48,7 @@ final class AIGenerationJob {
     }
 
     struct InputParameters: Codable, Sendable {
+        var source: GenerationSource? = nil
         let startDate: Date?
         let numberOfDays: Int?
         let specificMeals: [String]?

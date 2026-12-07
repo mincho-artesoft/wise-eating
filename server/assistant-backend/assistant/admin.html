@@ -158,7 +158,6 @@
         el('span', { class: 'chip ' + (st.openAIConfigured ? 'on' : 'off') }, st.openAIConfigured ? 'OpenAI ключ: да' : 'OpenAI ключ: НЯМА'),
         el('span', { class: 'chip ' + (st.onboardingGrantEnabled ? 'on' : 'off') }, 'начални кредити: ' + (st.onboardingGrantEnabled ? st.onboardingGrantCredits : 'спрени')),
         el('span', { class: 'chip ' + (st.deviceCheckRequired ? 'on' : 'off') }, 'DeviceCheck: ' + (st.deviceCheckRequired ? 'задължителен' : 'изключен')),
-        el('span', { class: 'chip ' + (st.appAttestRequired ? 'on' : 'off') }, 'App Attest: ' + (st.appAttestRequired ? 'задължителен' : 'по желание')),
       );
       const t = s.totals;
       $('totals').replaceChildren(
@@ -212,7 +211,6 @@
         { label: 'Устройство', value: r => short(r.deviceId), cls: () => 'mono' },
         { label: 'Кредити', num: true, value: r => fmtNum(r.credits, 0) },
         { label: 'DeviceCheck битове', value: r => r.deviceCheckBits ?? '—' },
-        { label: 'App Attest', value: r => r.attested ? 'да' : 'не' },
       ], s.recentGrants, r => openDevice(r.deviceId)));
       $('top').replaceChildren(table([
         { label: 'Устройство', value: r => short(r.deviceId), cls: () => 'mono' },
@@ -234,7 +232,6 @@
       { label: 'Последно', value: r => fmtDate(r.lastSeenAt) },
       { label: 'Създадено', value: r => fmtDate(r.createdAt) },
       { label: 'Устройство', value: r => r.id, cls: () => 'mono' },
-      { label: 'App Attest', value: r => r.attested ? 'да' : 'не' },
       { label: 'Начални', value: r => r.welcomeCredits ? 'да' : '' },
       { label: 'Блокирано', value: r => r.blocked ? 'да' : '', cls: r => r.blocked ? 'bad' : '' },
       { label: 'Кредити', num: true, value: r => fmtNum(r.credits) },
@@ -253,7 +250,6 @@
         stat('кредити', fmtNum(dev.credits)),
         stat('създадено', fmtDate(dev.createdAt)),
         stat('последно', fmtDate(dev.lastSeenAt)),
-        stat('App Attest', dev.attested ? 'да (' + fmtDate(dev.attestedAt) + ')' : 'не'),
         stat('начални кредити', d.welcomeCredits ? d.welcomeCredits.credits + ' · ' + fmtDate(d.welcomeCredits.at) : 'не'),
         stat('блокирано', dev.blocked ? 'да' : 'не', dev.blocked ? 'bad' : ''),
       ),

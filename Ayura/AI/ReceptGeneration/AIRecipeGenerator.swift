@@ -195,14 +195,14 @@ class AIRecipeGenerator {
         """
     }
     
-    private lazy var sharedSession = LanguageModelSession(instructions: Self.baseInstructions)
+    private lazy var sharedSession = GenerationModelSession(instructions: Self.baseInstructions)
     
     /// Trim the shared session transcript by removing the last `count` entries while keeping the older history.
     /// If the transcript has fewer than `count` entries, this resets it to empty.
     private func trimSharedSessionRemovingLast(_ count: Int, onLog: (@Sendable (String) -> Void)?) {
         // Current FoundationModels Transcript API doesn't expose an `entries` collection we can slice here.
         // Fallback: safely reset the session to clear recent turns while keeping instructions stable.
-        sharedSession = LanguageModelSession(instructions: Self.baseInstructions)
+        sharedSession = GenerationModelSession(instructions: Self.baseInstructions)
         emitLog("🧹 Reset sharedSession transcript (cleared recent turns).", onLog: onLog)
     }
     
@@ -213,7 +213,7 @@ class AIRecipeGenerator {
     ) async throws -> AIRecipeResponse {
         emitLog("🚀 generateConceptualRecipe(for: '\(recipeName)') – START", onLog: onLog)
         
-        emitLog("LanguageModelSession prepared with strict instructions.", onLog: onLog)
+        emitLog("GenerationModelSession prepared with strict instructions.", onLog: onLog)
         
         let prompt = "Generate a recipe for \(recipeName)."
         emitLog("LLM#1 prompt → \(prompt)", onLog: onLog)
@@ -887,7 +887,7 @@ class AIRecipeGenerator {
                 - cookedKeywords/rawKeywords: one-word tokens that indicate state; these help the caller filter according to preparation context.
                 """
         }
-        let session = LanguageModelSession(instructions: instructions)
+        let session = GenerationModelSession(instructions: instructions)
         let prompt = """
             INGREDIENT: "\(rawName)"
             RECIPE: "\(recipeName)"
@@ -1020,7 +1020,7 @@ class AIRecipeGenerator {
         Respond ONLY as JSON: { "bestIndex": <int>, "reason": "<short>" }.
         """
         
-        let chooseSession = LanguageModelSession()
+        let chooseSession = GenerationModelSession()
         emitLog("  • LLM#Pick prompt with \(candidateNames.count) candidate(s).", onLog: onLog)
         try Task.checkCancellation()
         
@@ -1243,7 +1243,7 @@ class AIRecipeGenerator {
         """
         try Task.checkCancellation()
         
-        let session = LanguageModelSession(instructions: Instructions { "Return ONLY the description string in the exact required format." })
+        let session = GenerationModelSession(instructions: Instructions { "Return ONLY the description string in the exact required format." })
         emitLog("  • LLM#DescReconcile prompt prepared.", onLog: onLog)
         try Task.checkCancellation()
         let res = try await session.respond(

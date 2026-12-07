@@ -231,7 +231,13 @@ struct WorkoutEditorView: View {
         return searchVM.items as [ExerciseItem]
     }
     
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+    }
+
+    @ViewBuilder private var editorContent: some View {
         bodyContent
     }
     
@@ -286,7 +292,7 @@ struct WorkoutEditorView: View {
                             !showAlert &&
                             !isSearchFieldFocused &&
                             !showPopover &&
-                            GlobalState.aiAvailability != .deviceNotEligible &&
+                            (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) &&
                             isAIButtonEnabledGlobally{ // ⬅️ ново: скрий при недопустимо устройство
                             AnyView(AIButton(geometry: geometry))
                         } else {
@@ -577,7 +583,7 @@ struct WorkoutEditorView: View {
                     .font(.system(size: 16))
                 }
                 .id(FocusableField.minAge)
-                if GlobalState.aiAvailability != .deviceNotEligible && isAIButtonEnabledGlobally{
+                if (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) && isAIButtonEnabledGlobally{
                     let workoutPrompts = allPrompts.filter { $0.type == .workout }
                     if !workoutPrompts.isEmpty {
                         promptsSection
@@ -755,7 +761,7 @@ struct WorkoutEditorView: View {
                                             Image(systemName: "star.fill").foregroundColor(.yellow)
                                         }
                                         VStack(alignment: .leading, spacing: 4) {
-                                            Text(item.name)
+                                            Text(item.displayName)
                                             yogaSearchMetadata(for: item)
                                             ExerciseAyurvedaSearchResultChips(item: item)
                                         }
@@ -1383,7 +1389,7 @@ struct WorkoutEditorView: View {
                        saveAIButtonPosition()
                    } else {
                        // Тап (без реален drag)
-                       handleAITap()
+                       choosingGenerationSource = true
                    }
                    
                    aiIsDragging = false
@@ -1442,7 +1448,7 @@ struct WorkoutEditorView: View {
             NotificationCenter.default.post(name: .snoozeAds, object: nil)
 
             // 1. Проверка за наличност на AI
-            guard ensureAIAvailableOrShowMessage() else { return }
+            guard GenerationSource.current == .openAI || ensureAIAvailableOrShowMessage() else { return }
             
             // 2. Валидация на името (преди рекламите)
             let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1454,7 +1460,7 @@ struct WorkoutEditorView: View {
 
             // 3. Проверка за АБОНАМЕНТ
             // Ако потребителят е на платен план (не е Base), пропускаме рекламите.
-            if !AdsConfiguration.shouldShowAds {
+            if GenerationSource.current == .openAI || !AdsConfiguration.shouldShowAds {
                 print("💎 Premium user: Skipping ad.")
                 startAIGeneration()
                 return

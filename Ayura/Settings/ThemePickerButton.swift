@@ -41,7 +41,7 @@ struct ThemePickerButton: View {
             .frame(width: 68, height: 68)
             .scaleEffect(isSelected ? 1.1 : 1.0)
 
-            Text(theme.name)
+            (theme.isDefaultTheme ? Text(LocalizedStringKey(theme.name)) : Text(verbatim: theme.name))
                 .font(.caption)
                 .fontWeight(isSelected ? .bold : .medium)
         }

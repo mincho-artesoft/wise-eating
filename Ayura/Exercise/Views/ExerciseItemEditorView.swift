@@ -209,7 +209,13 @@ struct ExerciseItemEditorView: View {
     }
     
     // MARK: - Body
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+    }
+
+    @ViewBuilder private var editorContent: some View {
         ZStack {
             VStack(spacing: 0) {
                 customToolbar
@@ -256,7 +262,7 @@ struct ExerciseItemEditorView: View {
                 Group {
                     if !isSaving &&
                         !showAlert &&
-                        GlobalState.aiAvailability != .deviceNotEligible &&
+                        (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) &&
                         openMenu == .none &&
                         isAIButtonEnabledGlobally{
                         AIButton(geometry: geometry)
@@ -967,7 +973,7 @@ struct ExerciseItemEditorView: View {
         NotificationCenter.default.post(name: .snoozeAds, object: nil)
         
         // 1. Проверка за наличност на AI
-        guard ensureAIAvailableOrShowMessage() else { return }
+        guard GenerationSource.current == .openAI || ensureAIAvailableOrShowMessage() else { return }
         
         // 2. Валидация на името (преди рекламите)
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -978,7 +984,7 @@ struct ExerciseItemEditorView: View {
         
         // 3. Проверка за АБОНАМЕНТ
         // Ако потребителят е на платен план (не е Base), пропускаме рекламите.
-        if !AdsConfiguration.shouldShowAds {
+        if GenerationSource.current == .openAI || !AdsConfiguration.shouldShowAds {
             print("💎 Premium user: Skipping ad.")
             startAIGeneration()
             return
@@ -1193,7 +1199,7 @@ struct ExerciseItemEditorView: View {
                     saveAIButtonPosition()
                 } else {
                     // Тап (без реален drag)
-                    handleAITap()
+                    choosingGenerationSource = true
                 }
                 
                 aiIsDragging = false

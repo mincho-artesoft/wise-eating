@@ -229,7 +229,13 @@ struct TrainingPlanEditorView: View {
     }
     
     // MARK: - Body
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+    }
+
+    @ViewBuilder private var editorContent: some View {
         // +++ НАЧАЛО НА ПРОМЯНАТА: Обвиваме в NavigationStack +++
         NavigationStack(path: $path) {
             ZStack {
@@ -295,7 +301,7 @@ struct TrainingPlanEditorView: View {
                             !showAlert &&
                             openMenu == .none &&
                             exerciseItemToView == nil &&
-                            GlobalState.aiAvailability != .deviceNotEligible &&
+                            (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) &&
                             isAIButtonEnabledGlobally {            // 👈 ДОБАВЕНО УСЛОВИЕ
                             AIButton(geometry: geometry)
                         }
@@ -489,7 +495,7 @@ struct TrainingPlanEditorView: View {
                 )
             }
             .id(FocusableField.minAge)
-            if GlobalState.aiAvailability != .deviceNotEligible && isAIButtonEnabledGlobally{
+            if (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) && isAIButtonEnabledGlobally{
                 let workoutPrompts = allPrompts.filter { $0.type == .trainingPlan }
                 
                 if !workoutPrompts.isEmpty {
@@ -772,7 +778,7 @@ struct TrainingPlanEditorView: View {
                                                 Image(systemName: ExerciseIconography.workoutSystemName).foregroundColor(.orange).font(.caption)
                                             }
                                             VStack(alignment: .leading, spacing: 5) {
-                                                Text(item.name).lineLimit(1)
+                                                Text(item.displayName).lineLimit(1)
                                                 ExerciseAyurvedaSearchResultChips(item: item)
                                             }
                                             Spacer()
@@ -1513,7 +1519,7 @@ struct TrainingPlanEditorView: View {
         NotificationCenter.default.post(name: .snoozeAds, object: nil)
 
         // 1. Проверка за AI наличност (Apple Intelligence статус)
-        guard ensureAIAvailableOrShowMessage() else { return }
+        guard GenerationSource.current == .openAI || ensureAIAvailableOrShowMessage() else { return }
         
         // 2. Определяме кои тренировки трябва да се генерират (както досега)
         let workoutsToGenerate = days.reduce(into: [Int: [String]]()) { result, day in
@@ -1562,7 +1568,7 @@ struct TrainingPlanEditorView: View {
         // 4. Абонамент / реклами gateway
         
         // 4.1 Платен план – без реклами
-        if !AdsConfiguration.shouldShowAds {
+        if GenerationSource.current == .openAI || !AdsConfiguration.shouldShowAds {
             print("💎 Premium user: Skipping ad for training plan generation.")
             startTrainingPlanAIGeneration(
                 workoutsToGenerate: workoutsToGenerate,
@@ -1703,7 +1709,7 @@ struct TrainingPlanEditorView: View {
                        saveAIButtonPosition()
                    } else {
                        // Тап (без реален drag)
-                       handleAITap()
+                       choosingGenerationSource = true
                    }
                    
                    aiIsDragging = false

@@ -38,6 +38,7 @@ final class AssistantToolbox {
     let data: AssistantDataSource
     private(set) var pending: [AssistantPendingAction] = []
     private(set) var lastUndo: AssistantUndo?
+    var chooseGenerationSource: (() async -> GenerationSource?)?
     var now: () -> Date = { Date() }
     var calendar: Calendar = .current
 
@@ -65,9 +66,22 @@ final class AssistantToolbox {
         case .getProfile: result = getProfile()
         case .getDietaryConstraints: result = ["constraints": data.constraints().map(Self.constraintJSON)]
         case .setDietaryConstraints: result = setDietaryConstraints(args)
-        case .createRecipe: result = createNamed(args, kind: .recipe)
-        case .createFood: result = createNamed(args, kind: .food)
-        case .createMealPlan: result = createMealPlan(args)
+        case .createRecipe, .createFood, .createMealPlan:
+            let source: GenerationSource
+            if let chooseGenerationSource {
+                guard let chosen = await chooseGenerationSource(), !Task.isCancelled else {
+                    return Self.json(["status": "cancelled", "note": "The person cancelled generation. Stop here."])
+                }
+                source = chosen
+            } else {
+                // Onboarding records a plan request. Its picker appears when the profile is saved.
+                guard !(data is AssistantLiveDataSource) else { return Self.json(["status": "cancelled"]) }
+                source = .onDevice
+            }
+            result = GenerationSource.$current.withValue(source) {
+                if tool == .createMealPlan { return createMealPlan(args) }
+                return createNamed(args, kind: tool == .createRecipe ? .recipe : .food)
+            }
         case .setConstitution: result = setConstitution(args)
         case .setProfile: result = setProfile(args)
         case .setConstitutionAnswer: result = setConstitutionAnswer(args)
@@ -378,7 +392,7 @@ final class AssistantToolbox {
         }
         let action = AssistantPendingAction(
             payload: .constraints(parsed),
-            title: String(localized: "Save dietary constraints"),
+            title: String(localized: "Save food preferences"),
             lines: parsed.map { c in
                 c.source == .selfReported ? c.summary : "\(c.summary) (\(c.source.displayName))"
             })
@@ -641,7 +655,7 @@ final class AssistantToolbox {
 
         case let .constraints(list):
             data.mergeConstraints(list)
-            return .init(message: String(localized: "Saved. You can edit them in Settings → Dietary constraints."), undo: nil)
+            return .init(message: String(localized: "Saved."), undo: nil)
 
         case let .constitution(answers):
             data.saveConstitution(answers: answers)

@@ -96,6 +96,7 @@ class SubscriptionManager: ObservableObject {
 
     @Published var products: [Product] = []
     @Published private(set) var eligibleTrialIDs: Set<String> = []
+    @Published private(set) var eligibleIntroOfferIDs: Set<String> = []
     @Published var purchasedProductIDs: Set<String> = [] {
         didSet { updateSubscriptionStatus() }
     }
@@ -148,14 +149,19 @@ class SubscriptionManager: ObservableObject {
             }
 
             var trials = Set<String>()
+            var introOffers = Set<String>()
             for product in fetched {
                 if let subscription = product.subscription,
-                   subscription.introductoryOffer?.paymentMode == .freeTrial,
+                   let intro = subscription.introductoryOffer,
                    await subscription.isEligibleForIntroOffer {
-                    trials.insert(product.id)
+                    introOffers.insert(product.id)
+                    if intro.paymentMode == .freeTrial {
+                        trials.insert(product.id)
+                    }
                 }
             }
             eligibleTrialIDs = trials
+            eligibleIntroOfferIDs = introOffers
             self.products = ids.compactMap { id in
                 fetched.first(where: { $0.id == id })
             }
@@ -166,6 +172,80 @@ class SubscriptionManager: ObservableObject {
         }
     }
 
+
+    /// Human-readable label for an eligible introductory offer (free trial, pay-up-front, or pay-as-you-go).
+    func introOfferLabel(for product: Product) -> String? {
+        guard eligibleIntroOfferIDs.contains(product.id),
+              let offer = product.subscription?.introductoryOffer else { return nil }
+        switch offer.paymentMode {
+        case .freeTrial:
+            let plural = offer.period.value > 1
+            let unit = offer.period.unit.noun(plural: plural).lowercased()
+            return "\(offer.period.value) \(unit) free"
+        case .payUpFront, .payAsYouGo:
+            if offer.periodCount == 1, offer.period.value == 1 {
+                switch offer.period.unit {
+                case .year:
+                    return String(localized: "First year: \(offer.displayPrice)")
+                case .month:
+                    return String(localized: "First month: \(offer.displayPrice)")
+                case .week:
+                    return String(localized: "First week: \(offer.displayPrice)")
+                case .day:
+                    return String(localized: "First day: \(offer.displayPrice)")
+                @unknown default:
+                    break
+                }
+            }
+            if offer.paymentMode == .payAsYouGo {
+                let totalPeriods = offer.periodCount * offer.period.value
+                let unitSingular = offer.period.unit.noun(plural: false).lowercased()
+                let unitPlural = offer.period.unit.noun(plural: totalPeriods > 1).lowercased()
+                return "\(offer.displayPrice)/\(unitSingular) for \(totalPeriods) \(unitPlural)"
+            } else {
+                let plural = offer.period.value > 1
+                let unit = offer.period.unit.noun(plural: plural).lowercased()
+                return "\(offer.displayPrice) for \(offer.period.value) \(unit)"
+            }
+        default:
+            return nil
+        }
+    }
+
+    // MARK: - Offer Code Redemption
+    @MainActor
+    func completeOfferRedemption(_ verification: VerificationResult<StoreTransaction>) async {
+        do {
+            let tx = try checkVerified(verification)
+            register(transaction: tx)
+            let reported = await AssistantCreditsStore.report(productID: tx.productID, jws: verification.jwsRepresentation)
+            if reported {
+                await tx.finish()
+            }
+        } catch {
+            print("Offer code verification failed: \(error)")
+        }
+        await refreshAfterOfferRedemption()
+    }
+
+    @MainActor
+    func refreshAfterOfferRedemption() async {
+        for await verification in StoreTransaction.unfinished {
+            do {
+                let tx = try checkVerified(verification)
+                register(transaction: tx)
+                guard await AssistantCreditsStore.report(productID: tx.productID, jws: verification.jwsRepresentation) else { continue }
+                await tx.finish()
+            } catch {
+                print("Unfinished transaction verification failed: \(error)")
+            }
+        }
+        await updatePurchasedStatus()
+        await loadProducts()
+        if AssistantBackendClient.isOpenAIAvailable {
+            _ = try? await AssistantBackendClient.shared.refreshWallet()
+        }
+    }
 
     // MARK: - Purchase
     func canPurchase(_ newProduct: Product) -> Bool {
@@ -191,12 +271,19 @@ class SubscriptionManager: ObservableObject {
         }
 
         do {
-            let result = try await product.purchase()
+            var options: Set<Product.PurchaseOption> = []
+            if AssistantBackendClient.isConfigured {
+                try? await AssistantBackendClient.shared.ensureRegistered()
+                if let token = AssistantBackendClient.shared.appAccountToken {
+                    options.insert(.appAccountToken(token))
+                }
+            }
+            let result = try await product.purchase(options: options)
             switch result {
             case .success(let verification):
                 let transaction = try checkVerified(verification)
                 await MainActor.run { register(transaction: transaction) }
-                // Premium includes AI credits; the server adds them (best effort here,
+                // All paid plans include AI credits; the server adds them (best effort here,
                 // renewals come through App Store Server Notifications).
                 _ = await AssistantCreditsStore.report(productID: transaction.productID, jws: verification.jwsRepresentation)
                 await transaction.finish()

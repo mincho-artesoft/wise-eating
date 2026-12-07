@@ -104,7 +104,7 @@ export class AppStoreService {
     const signedTx = note.data?.signedTransactionInfo;
     if (!signedTx) return { ok: true };
     const tx = await this.decodeTransaction(signedTx);
-    // The app's other plans (no ads, advanced) carry no credits.
+    // Ignore any product not configured in PRODUCTS.
     if (!tx.productId || !PRODUCTS[tx.productId]) return { ok: true };
     const device = tx.appAccountToken
       ? await this.prisma.device.findUnique({ where: { appAccountToken: tx.appAccountToken } })
@@ -141,6 +141,7 @@ export class AppStoreService {
     if (!product || !tx.transactionId) throw new BadRequestException('Unknown product.');
     if (tx.revocationDate) return { granted: 0, wallet: await this.wallet.view(device.id) };
     const transactionId = tx.transactionId;
+    const installments = product.installments ?? 1;
     let granted = 0;
     await this.wallet.serializable(async (db) => {
       await db.appStoreTransaction.upsert({
@@ -157,28 +158,44 @@ export class AppStoreService {
         },
         update: {},
       });
-      // Every pack purchase and every subscription period has its own transaction id.
-      const added = await this.wallet.credit(
-        device.id,
-        BigInt(product.credits) * MILLI,
-        product.kind === 'pack' ? LedgerSource.CREDIT_PACK : LedgerSource.SUBSCRIPTION_GRANT,
-        `appstore:${transactionId}`,
-        { productId: tx.productId, credits: product.credits },
-        db,
-      );
-      if (added) granted = product.credits;
+      // Packs and monthly subscriptions grant immediately; yearly subscriptions
+      // grant month-by-month via `grantDueInstallments` right below.
+      if (installments <= 1) {
+        const added = await this.wallet.credit(
+          device.id,
+          BigInt(product.credits) * MILLI,
+          product.kind === 'pack' ? LedgerSource.CREDIT_PACK : LedgerSource.SUBSCRIPTION_GRANT,
+          `appstore:${transactionId}`,
+          { productId: tx.productId, credits: product.credits },
+          db,
+        );
+        if (added) granted = product.credits;
+      }
     });
+    if (installments > 1) {
+      granted = await this.wallet.grantDueInstallments(device.id);
+    }
     return { granted, wallet: await this.wallet.view(device.id) };
   }
 
   private async reverse(device: Device, tx: JWSTransactionDecodedPayload) {
     if (!tx.transactionId) return;
-    const grant = await this.prisma.creditLedgerEntry.findUnique({ where: { idempotencyKey: `appstore:${tx.transactionId}` } });
-    if (!grant || grant.direction !== LedgerDirection.CREDIT) return;
-    await this.wallet.debit(device.id, grant.amountMilli, `appstore-reversal:${tx.transactionId}`, { transactionId: tx.transactionId });
     await this.prisma.appStoreTransaction.updateMany({
       where: { transactionId: tx.transactionId },
       data: { revocationDate: tx.revocationDate ? new Date(tx.revocationDate) : new Date() },
     });
+    const grants = await this.prisma.creditLedgerEntry.findMany({
+      where: {
+        direction: LedgerDirection.CREDIT,
+        OR: [
+          { idempotencyKey: `appstore:${tx.transactionId}` },
+          { idempotencyKey: { startsWith: `appstore:${tx.transactionId}:m` } },
+        ],
+      },
+    });
+    if (grants.length === 0) return;
+    const totalMilli = grants.reduce((sum, g) => sum + g.amountMilli, 0n);
+    if (totalMilli <= 0n) return;
+    await this.wallet.debit(device.id, totalMilli, `appstore-reversal:${tx.transactionId}`, { transactionId: tx.transactionId });
   }
 }

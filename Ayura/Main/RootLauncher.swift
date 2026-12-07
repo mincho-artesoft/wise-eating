@@ -1,4 +1,3 @@
-import EventKit
 import SwiftUI
 import SwiftData
 
@@ -85,26 +84,24 @@ struct RootLauncher: View {
             AyurvedaAsanaYogaLaunchProbe.event("calendar-load-begin")
             // Retain automatic profile recovery on a reinstall: ask once, after
             // the UI is visible, then restore as soon as access is granted.
-            // With the short onboarding the calendar is not asked for at launch:
-            // it is used here only if access was given before, and asked for on
-            // the welcome screen ("I have used the app before") or when the
-            // profile is saved.
-            let calendarNotAskedYet = EKEventStore.authorizationStatus(for: .event) == .notDetermined
-            let calendarAccessGranted = (FeatureFlags.newOnboarding && calendarNotAskedYet)
-                ? false
-                : await CalendarViewModel.shared.requestCalendarAccessIfNeeded()
-            
+            let calendarAccessGranted = await CalendarViewModel.shared.requestCalendarAccessIfNeeded()
+
             if calendarAccessGranted {
                 await CalendarViewModel.shared.ensureSharedShoppingListCalendarExists()
                 let existingProfiles = try? modelContext.fetch(FetchDescriptor<Profile>())
                 let existingProfileIDs = Set(existingProfiles?.map { $0.id.uuidString } ?? [])
 
-                await CalendarViewModel.shared.reconstructProfilesFromCalendars(
-                    existingProfileIDs: existingProfileIDs,
-                    allVitamins: allVitamins,
-                    allMinerals: allMinerals,
-                    context: modelContext
-                )
+                do {
+                    let writer = try CombinedStoreFactory.makeUserWriteContext(from: container)
+                    await CalendarViewModel.shared.reconstructProfilesFromCalendars(
+                        existingProfileIDs: existingProfileIDs,
+                        allVitamins: allVitamins,
+                        allMinerals: allMinerals,
+                        context: writer
+                    )
+                } catch {
+                    print("Could not open profile recovery store: \(error)")
+                }
 
             } else {
                 print("Calendar access not granted. Skipping profile reconstruction from calendars.")

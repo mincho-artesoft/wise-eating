@@ -7,7 +7,7 @@ import type { ReasoningPurpose } from '../assistant/assistant-config';
 import { ReasoningService } from './reasoning.service';
 
 class ReasoningDto {
-  @IsIn(['assistant', 'plan', 'photo']) purpose: ReasoningPurpose;
+  @IsIn(['assistant', 'plan', 'photo', 'generation']) purpose: ReasoningPurpose;
   @IsString() @MaxLength(128) requestId: string;
   @IsArray() input: unknown[];
   @IsOptional() @IsString() @MaxLength(9_000_000) imageJPEGBase64?: string;

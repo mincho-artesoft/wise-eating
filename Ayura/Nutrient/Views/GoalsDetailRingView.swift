@@ -92,7 +92,7 @@ struct GoalsDetailRingView: View {
                 
                 // 2. Секция със скролиращия се списък с храни
                 // Заглавието е ИЗВЪН ScrollView
-                Text(localSelectedNutrientID == nil ? "All Consumed Foods" : "Foods Containing Selected Nutrient")
+                Text(localSelectedNutrientID == nil ? LocalizedStringKey("All Consumed Foods") : LocalizedStringKey("Foods Containing Selected Nutrient"))
                     .font(.headline)
                     .foregroundStyle(effectManager.currentGlobalAccentColor)
                     .padding(.top, localSelectedNutrientID != nil ? 10 : 0)

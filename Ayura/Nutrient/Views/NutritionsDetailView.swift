@@ -266,7 +266,14 @@ struct NutritionsDetailView: View {
         calculateAllItems()
     }
     
+    @State private var choosingPlanAfterAssistant = false
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: startDailyPlanFromAIButton)
+    }
+
+    @ViewBuilder private var editorContent: some View {
         contentWithDeleteNoteAlert
     }
 
@@ -276,7 +283,7 @@ struct NutritionsDetailView: View {
                 .overlay {
                     GeometryReader { geometry in
                         Group {
-                            if isAIButtonCurrentlyVisible && (FeatureFlags.voiceAssistant || GlobalState.aiAvailability != .deviceNotEligible) {
+                            if isAIButtonCurrentlyVisible && (FeatureFlags.voiceAssistant || (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable)) {
                                 AIButton(geometry: geometry)
                             }
                             if showAIGenerationToast {
@@ -491,13 +498,17 @@ struct NutritionsDetailView: View {
                 .sheet(isPresented: $isShowingAssistant, onDismiss: {
                     // The assistant writes the day through the calendar; read it back.
                     loadMeals()
+                    if choosingPlanAfterAssistant {
+                        choosingPlanAfterAssistant = false
+                        choosingGenerationSource = true
+                    }
                 }) {
                     AssistantSheet(
                         profile: profile,
                         day: chosenDate,
                         onMakeDayPlan: {
                             isShowingAssistant = false
-                            startDailyPlanFromAIButton()
+                            choosingPlanAfterAssistant = true
                         }
                     )
                 }
@@ -2955,12 +2966,12 @@ struct NutritionsDetailView: View {
             return
         }
 
-        startDailyPlanFromAIButton()
+        choosingGenerationSource = true
     }
 
     private func startDailyPlanFromAIButton() {
         // 3. Проверка за наличност на AI (Apple Intelligence статус)
-        guard ensureAIAvailableOrShowMessage() else { return }
+        guard GenerationSource.current == .openAI || ensureAIAvailableOrShowMessage() else { return }
         
         // 4. Кои хранения са празни / попълнени – както досега
         let emptyMeals = dailyMeals.filter { meal in
@@ -3020,7 +3031,7 @@ struct NutritionsDetailView: View {
         // 6. Абонамент / реклами gateway (не променяме логиката ти)
         
         // 6.1 Рекламите са изключени глобално – продължаваме директно
-        if !AdsConfiguration.shouldShowAds {
+        if GenerationSource.current == .openAI || !AdsConfiguration.shouldShowAds {
             print("🚫 Ads disabled: Starting daily nutrition detail generation directly.")
             startDailyNutritionDetailAIGeneration(
                 mealsToGenerate: mealsToGenerate,

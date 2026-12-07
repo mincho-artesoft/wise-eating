@@ -46,7 +46,7 @@ enum MP6MealPlanNarrator {
 
         let outcome = await MP6NarrationCoordinator.narrate(
             facts: facts,
-            modelAvailable: modelAvailable,
+            modelAvailable: modelAvailable || GenerationSource.current == .openAI,
             wallClockBudgetNanoseconds: wallClockBudgetNanoseconds,
             modelResponse: { suppliedFacts in
                 try await generateTitles(for: suppliedFacts)
@@ -89,7 +89,7 @@ enum MP6MealPlanNarrator {
             - Keep each title natural, non-marketing, and under 80 characters.
             """
         }
-        let session = LanguageModelSession(instructions: instructions)
+        let session = GenerationModelSession(instructions: instructions)
         if PlannerTelemetry.isEnabled {
             await PlannerTelemetry.shared.noteSession(
                 site: "mealPlanNarration"

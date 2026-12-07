@@ -63,8 +63,8 @@ class AIFoodDetailGenerator {
           - Values must be finite numbers (no Infinity/NaN), non-negative, and plausible for **per 100 g**.
         """
         
-        @Sendable func makeSession() -> LanguageModelSession {
-            LanguageModelSession(instructions: baseInstructions)
+        @Sendable func makeSession() -> GenerationModelSession {
+            GenerationModelSession(instructions: baseInstructions)
         }
         
         // --- START: Търсене на подобна храна ---
@@ -188,7 +188,7 @@ class AIFoodDetailGenerator {
                     onLog?("  ↻ \(step) retry \(attempt)/\(retries + 1)…")
                 }
                 
-                let localSession: LanguageModelSession = makeSession()
+                let localSession: GenerationModelSession = makeSession()
                 
                 do {
                     let fullPrompt = sharedPromptPrefix.isEmpty ? prompt : "\(sharedPromptPrefix)\n\n\(prompt)"
@@ -206,6 +206,7 @@ class AIFoodDetailGenerator {
                     await shortPause()
                     return result
                 } catch {
+                    if let failure = GenerationSource.onlineFailure?.withLock({ $0 }) { throw failure }
                     lastError = error
                     onLog?("  ⚠️ \(step) failed on attempt \(attempt): \(error.localizedDescription)")
                     
@@ -2441,7 +2442,7 @@ extension AIFoodDetailGenerator {
     
     /// Кои грешки да ретраим (можеш да си добавиш по-фина логика по кодове/домейни)
     nonisolated private func shouldRetry(_ error: Error) -> Bool {
-        if error is CancellationError { return false }
+        if GenerationSource.current == .openAI || error is CancellationError { return false }
         // пример: не ретраим при weightG валидация (user input issue), всичко друго — да
         let ns = error as NSError
         if ns.domain == "AIGenerationError", ns.code == 1012 { return false }

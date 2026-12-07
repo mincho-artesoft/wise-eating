@@ -155,7 +155,7 @@ struct MealEditorView: View {
             .glassCardStyle(cornerRadius: 20)
             
             Spacer()
-            Text(isNew ? "Add Meal" : "Edit Meal").font(.headline)
+            Text(isNew ? LocalizedStringKey("Add Meal") : LocalizedStringKey("Edit Meal")).font(.headline)
             Spacer()
             
             let isDataValid = !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && draft.endTime > draft.startTime

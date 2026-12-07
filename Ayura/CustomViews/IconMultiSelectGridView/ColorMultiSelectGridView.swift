@@ -2,6 +2,7 @@ import SwiftUI
 
 protocol ColorSelectableItem: Identifiable, Hashable {
     var name: String { get }
+    var displayName: String { get }
     /// Може да си остане в протокола за съвместимост, но вече не се ползва.
     var displayText: String? { get }
     var colorHex: String { get }
@@ -24,7 +25,7 @@ struct ColorTextMultiSelectGridView<Item: ColorSelectableItem>: View {
         selection: Binding<Set<Item.ID>>,
         searchPrompt: String,
         itemContentSize: CGSize,
-        itemLabel: @escaping (Item) -> String = { $0.name }
+        itemLabel: @escaping (Item) -> String = { $0.displayName }
     ) {
         self.items = items
         self._selection = selection
@@ -54,7 +55,7 @@ struct ColorTextMultiSelectGridView<Item: ColorSelectableItem>: View {
                 TextField(
                     searchPrompt,
                     text: $searchText,
-                    prompt: Text("Search...")
+                    prompt: Text(searchPrompt)
                         .foregroundColor(effectManager.currentGlobalAccentColor.opacity(0.6))
                 )
                 .foregroundColor(effectManager.currentGlobalAccentColor)

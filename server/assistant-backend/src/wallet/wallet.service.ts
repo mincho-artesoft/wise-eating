@@ -1,9 +1,43 @@
 import { Injectable } from '@nestjs/common';
 import { LedgerDirection, LedgerSource, Prisma } from '@prisma/client';
-import { MILLI } from '../config';
+import { MILLI, PRODUCTS } from '../config';
 import { PrismaService } from '../prisma.service';
 
 type Tx = Prisma.TransactionClient;
+
+const INSTALLMENT_PRODUCT_IDS = Object.entries(PRODUCTS)
+  .filter(([, p]) => (p.installments ?? 1) > 1)
+  .map(([id]) => id);
+
+/** Adds `months` calendar months in UTC, clamping day-of-month to the target month's end. */
+export function addMonthsUTC(anchor: Date, months: number): Date {
+  const year = anchor.getUTCFullYear();
+  const month = anchor.getUTCMonth() + months;
+  const day = anchor.getUTCDate();
+  const lastDayOfTarget = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(
+    Date.UTC(
+      year,
+      month,
+      Math.min(day, lastDayOfTarget),
+      anchor.getUTCHours(),
+      anchor.getUTCMinutes(),
+      anchor.getUTCSeconds(),
+      anchor.getUTCMilliseconds(),
+    ),
+  );
+}
+
+export function dueInstallmentIndices(anchor: Date, expires: Date | null, installments: number, now: Date): number[] {
+  const due: number[] = [];
+  for (let i = 0; i < installments; i++) {
+    const unlockAt = addMonthsUTC(anchor, i);
+    if (unlockAt > now) break;
+    if (expires && unlockAt >= expires) break;
+    due.push(i);
+  }
+  return due;
+}
 
 export interface BalanceView {
   /** Whole credits, rounded down, for display. */
@@ -16,7 +50,65 @@ export interface BalanceView {
 export class WalletService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Grants any due monthly installments for active yearly subscriptions of a device.
+   * Idempotent: each month `k` uses key `appstore:${transactionId}:m${k}`.
+   */
+  async grantDueInstallments(deviceId: string, now: Date = new Date()): Promise<number> {
+    if (INSTALLMENT_PRODUCT_IDS.length === 0) return 0;
+    const subs = await this.prisma.appStoreTransaction.findMany({
+      where: {
+        deviceId,
+        kind: 'subscription',
+        revocationDate: null,
+        productId: { in: INSTALLMENT_PRODUCT_IDS },
+      },
+    });
+    if (subs.length === 0) return 0;
+
+    let grantedTotal = 0;
+    for (const sub of subs) {
+      const product = PRODUCTS[sub.productId];
+      const installments = product?.installments ?? 1;
+      if (!product || installments <= 1) continue;
+
+      const anchor = sub.purchaseDate ?? sub.createdAt;
+      const due = dueInstallmentIndices(anchor, sub.expiresDate, installments, now);
+      if (due.length === 0) continue;
+
+      const keys = due.map((i) => `appstore:${sub.transactionId}:m${i}`);
+      const existing = await this.prisma.creditLedgerEntry.findMany({
+        where: { idempotencyKey: { in: keys } },
+        select: { idempotencyKey: true },
+      });
+      const existingSet = new Set(existing.map((e) => e.idempotencyKey));
+      const missing = due.filter((i) => !existingSet.has(`appstore:${sub.transactionId}:m${i}`));
+      if (missing.length === 0) continue;
+
+      await this.serializable(async (db) => {
+        // Re-check revocation inside serializable transaction.
+        const fresh = await db.appStoreTransaction.findUnique({ where: { transactionId: sub.transactionId } });
+        if (!fresh || fresh.revocationDate) return;
+        for (const i of missing) {
+          const added = await this.credit(
+            deviceId,
+            BigInt(product.credits) * MILLI,
+            LedgerSource.SUBSCRIPTION_GRANT,
+            `appstore:${sub.transactionId}:m${i}`,
+            { productId: sub.productId, credits: product.credits, installment: i + 1, installments },
+            db,
+          );
+          if (added) grantedTotal += product.credits;
+        }
+      });
+    }
+    return grantedTotal;
+  }
+
   async balanceMilli(deviceId: string, tx: Tx = this.prisma): Promise<bigint> {
+    if (tx === this.prisma) {
+      await this.grantDueInstallments(deviceId);
+    }
     const rows = await tx.creditLedgerEntry.groupBy({
       by: ['direction'],
       where: { deviceId },

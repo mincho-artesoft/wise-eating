@@ -13,6 +13,7 @@ struct RootView: View {
     @State private var adLoopTask: Task<Void, Never>? = nil
     @State private var adRotationIndex: Int = 0
     @State private var nextAdRunDate: Date = Date().addingTimeInterval(70) // Първоначално след 70 сек
+    @Environment(\.locale) private var interfaceLocale
     @Environment(\.safeAreaInsets) private var safeAreaInsets
     private var headerTopPadding: CGFloat { safeAreaInsets.top }
     enum ProfilesDrawerContent { case profiles, notifications }
@@ -184,14 +185,27 @@ struct RootView: View {
         }
         #endif
         .sheet(isPresented: $showNewPaywall) {
-            PaywallView(
-                isSheet: true,
-                onSeeAllPlans: {
-                    showNewPaywall = false
-                    openClassicPlans()
-                },
-                onClose: { showNewPaywall = false }
-            )
+            VStack(spacing: 0) {
+                HStack {
+                    Spacer()
+                    Button(String(localized: "Not now")) {
+                        showNewPaywall = false
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(effectManager.currentGlobalAccentColor)
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .glassCardStyle(cornerRadius: 18)
+                    .accessibilityIdentifier("paywall-close")
+                }
+                .padding(.horizontal)
+                .padding(.top, 16)
+
+                SubscriptionView(
+                    selectedCategory: $selectedSubscriptionCategory,
+                    pendingUpgradeCategory: $pendingUpgradeCategory
+                )
+            }
+            .background { ThemeBackgroundView().ignoresSafeArea() }
         }
         .task(id: profiles.isEmpty) {
             // Onboarding and local records stay usable regardless of pending
@@ -394,6 +408,7 @@ struct RootView: View {
             VStack(spacing: 0) {
                 NavigationStack {
                     ZStack { tabContent }
+                        .id(interfaceLocale.identifier)
                         .background(backgroundSourceView)
                         .onAppear {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -493,10 +508,6 @@ struct RootView: View {
                         
                         if wasEditingExisting {
                             self.selectedProfile = profile
-                            if let userSettings = settings.first {
-                                userSettings.lastSelectedProfile = profile
-                                try? modelContext.save()
-                            }
                         } else {
                             let allProfiles: [Profile]
                             if profiles.contains(where: { $0.id == profile.id }) {
@@ -509,18 +520,11 @@ struct RootView: View {
                             let isUnlocked = activeIDs.contains(profile.id)
                             
                             if !isUnlocked {
-                                if let _ = settings.first {
-                                    try? modelContext.save()
-                                }
                                 openSubscriptionUpgradeFlow()
                                 return
                             }
                             
                             self.selectedProfile = profile
-                            if let userSettings = settings.first {
-                                userSettings.lastSelectedProfile = profile
-                                try? modelContext.save()
-                            }
                         }
                     }
                 )
@@ -555,18 +559,11 @@ struct RootView: View {
                         let isUnlocked = activeIDs.contains(profile.id)
                         
                         if !isUnlocked {
-                            if let _ = settings.first {
-                                try? modelContext.save()
-                            }
                             openSubscriptionUpgradeFlow()
                             return
                         }
                         
                         self.selectedProfile = profile
-                        if let userSettings = settings.first {
-                            userSettings.lastSelectedProfile = profile
-                            try? modelContext.save()
-                        }
                     }
                     
                 )
@@ -716,7 +713,7 @@ struct RootView: View {
                         menuState: $menuState,
                         customTopGap: UIScreen.main.bounds.height * 0.2,
                         horizontalContent: { menuHorizontalContent },
-                        verticalContent: { menuVerticalContent },
+                        verticalContent: { menuVerticalContent.id(interfaceLocale.identifier) },
                         onStateChange: { _ in },
                         onWillExpand: {
                             dismissKeyboard()
@@ -988,7 +985,7 @@ struct RootView: View {
     
     @State private var selectedDraggableMenuTab: DraggableMenuTab = .settings
     @State private var selectedNutrientSubTab: NutrientSubTab = .vitamins
-    @State private var selectedSubscriptionCategory: SubscriptionCategory = .base
+    @State private var selectedSubscriptionCategory: SubscriptionCategory = .removeAds
     @State private var pendingUpgradeCategory: SubscriptionCategory? = nil
     
     @ViewBuilder
@@ -1017,14 +1014,10 @@ struct RootView: View {
             SettingsView(editorState: $editorState)
             
         case .subscriptions:
-            if FeatureFlags.newPaywall, !showClassicPlans, pendingUpgradeCategory == nil {
-                PaywallView(isSheet: false, onSeeAllPlans: { showClassicPlans = true })
-            } else {
-                SubscriptionView(
-                    selectedCategory: $selectedSubscriptionCategory,
-                    pendingUpgradeCategory: $pendingUpgradeCategory
-                )
-            }
+            SubscriptionView(
+                selectedCategory: $selectedSubscriptionCategory,
+                pendingUpgradeCategory: $pendingUpgradeCategory
+            )
         }
     }
     
@@ -1116,27 +1109,14 @@ struct RootView: View {
         Task { @MainActor in
             CalendarViewModel.shared.reloadCalendars()
 
-            let userSettings: UserSettings
-            if let existingSettings = settings.first {
-                userSettings = existingSettings
-            } else {
-                let newSettings = UserSettings()
-                modelContext.insert(newSettings)
-                userSettings = newSettings
-            }
-
-            if let last = userSettings.lastSelectedProfile,
-               profiles.contains(where: { $0.id == last.id }) {
+            if let lastID = settings.first?.lastSelectedProfile?.id,
+               let last = profiles.first(where: { $0.id == lastID }) {
                 selectedProfile = last
             } else {
-                selectedProfile = orderedUnlockedProfiles().first
-                    ?? orderedProfiles().first
-                userSettings.lastSelectedProfile = selectedProfile
+                selectedProfile = orderedUnlockedProfiles().first ?? orderedProfiles().first
             }
-            ensureHealthKitProfileSelection(in: userSettings)
+            persistProfileSelection()
             AyurvedaConstitutionStore.setActiveProfile(selectedProfile?.id)
-            
-            try? modelContext.save()
             CalendarViewModel.shared.updateSelectedCalendar(for: selectedProfile)
         }
     }
@@ -1151,11 +1131,7 @@ struct RootView: View {
                 selectedProfile = profiles.first
             }
         }
-        if let us = settings.first {
-            us.lastSelectedProfile  = selectedProfile
-            ensureHealthKitProfileSelection(in: us)
-            try? modelContext.save()
-        }
+        persistProfileSelection()
     }
 
     private func orderedProfiles(excluding excludedID: UUID? = nil) -> [Profile] {
@@ -1176,17 +1152,32 @@ struct RootView: View {
         }
     }
 
-    private func ensureHealthKitProfileSelection(in providedSettings: UserSettings? = nil) {
-        guard sleepHealthStore.isHealthKitEnabled,
-              let userSettings = providedSettings ?? settings.first else { return }
-        let availableProfiles = orderedUnlockedProfiles()
-        let currentIsAvailable = userSettings.healthKitProfileID.map { selectedID in
-            availableProfiles.contains { $0.id == selectedID }
-        } ?? false
+    private func ensureHealthKitProfileSelection() {
+        guard sleepHealthStore.isHealthKitEnabled else { return }
+        persistProfileSelection()
+    }
 
-        guard !currentIsAvailable else { return }
-        userSettings.healthKitProfileID = availableProfiles.first?.id
-        try? modelContext.save()
+    private func persistProfileSelection() {
+        guard let selectedID = selectedProfile?.id else { return }
+        do {
+            let writer = try CombinedStoreFactory.makeUserWriteContext(from: modelContext.container)
+            guard let profile = try ProfilePersistence.fetch(id: selectedID, in: writer) else { return }
+            let existing = try writer.fetch(FetchDescriptor<UserSettings>()).first
+            let preferences = existing ?? UserSettings()
+            if existing == nil { writer.insert(preferences) }
+            if preferences.lastSelectedProfile?.id != selectedID {
+                preferences.lastSelectedProfile = profile
+            }
+            if sleepHealthStore.isHealthKitEnabled {
+                let available = orderedUnlockedProfiles().map(\.id)
+                if !available.contains(where: { $0 == preferences.healthKitProfileID }) {
+                    preferences.healthKitProfileID = available.first
+                }
+            }
+            if writer.hasChanges { try writer.save() }
+        } catch {
+            print("Could not save profile selection: \(error)")
+        }
     }
 
     private func isHealthKitProfile(_ profile: Profile) -> Bool {
@@ -1197,10 +1188,7 @@ struct RootView: View {
     private func handleProfileChange(_ newProfile: Profile?) {
         AyurvedaConstitutionStore.setActiveProfile(newProfile?.id)
         CalendarViewModel.shared.updateSelectedCalendar(for: newProfile)
-        if let new = newProfile, let userSettings = settings.first {
-            userSettings.lastSelectedProfile = new
-            try? modelContext.save()
-        }
+        persistProfileSelection()
     }
     
     @State private var dayProgress: [DateComponents : Double] = [:]

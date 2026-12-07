@@ -63,7 +63,13 @@ struct AIDailyTrainingGeneratorView: View {
         isAIButtonEnabledGlobally
     }
     
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+    }
+
+    @ViewBuilder private var editorContent: some View {
         NavigationStack(path: $path) {
             ZStack {
                 ThemeBackgroundView().ignoresSafeArea()
@@ -150,7 +156,7 @@ struct AIDailyTrainingGeneratorView: View {
         VStack(spacing: 20) {
             let planPrompts = allPrompts.filter { $0.type == .trainingViewМealPlan }
             
-            if GlobalState.aiAvailability != .deviceNotEligible && isAIButtonEnabledGlobally{
+            if (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) && isAIButtonEnabledGlobally{
                 VStack(spacing: 12) {
                     if !planPrompts.isEmpty {
                         promptsSection
@@ -387,7 +393,7 @@ struct AIDailyTrainingGeneratorView: View {
                     saveAIButtonPosition()
                 } else {
                     // Тап (без реален drag)
-                    handleAITap()
+                    choosingGenerationSource = true
                 }
                 
                 aiIsDragging = false
@@ -454,7 +460,7 @@ struct AIDailyTrainingGeneratorView: View {
         
         // 2. Проверка за АБОНАМЕНТ
         // Ако потребителят е на платен план (не е Base), пропускаме рекламите.
-        if !AdsConfiguration.shouldShowAds {
+        if GenerationSource.current == .openAI || !AdsConfiguration.shouldShowAds {
             print("💎 Premium user: Skipping ad.")
             startAIGeneration()
             return

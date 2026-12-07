@@ -9,7 +9,7 @@ struct VitaminRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) { // Увеличаваме малко разстоянието
             HStack {
-                Text(vitamin.name)
+                Text(LocalizedStringKey(vitamin.name))
                     .font(.headline.weight(.bold))
                 Spacer()
                 Text(vitamin.unit)
@@ -24,7 +24,7 @@ struct VitaminRowView: View {
                let req = vitamin.requirements.first(where: { $0.demographic == demo }) {
                 // Показва изискванията за конкретния профил
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(req.demographic)
+                    Text(LocalizedStringKey(req.demographic))
                         .font(.caption.weight(.semibold))
                         .foregroundColor(effectManager.currentGlobalAccentColor.opacity(0.8))
                     requirementView(for: req)
@@ -63,7 +63,7 @@ struct VitaminRowView: View {
 
         HStack {
             if showDemographic {
-                Text(req.demographic)
+                Text(LocalizedStringKey(req.demographic))
                     .font(.caption2)
                     .frame(minWidth: 140, alignment: .leading) // Подравняване за прегледност
             }

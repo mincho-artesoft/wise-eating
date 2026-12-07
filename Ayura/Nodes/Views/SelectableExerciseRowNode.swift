@@ -27,7 +27,7 @@ struct SelectableExerciseRowNode: View {
                 )
                 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(exercise.name)
+                    Text(exercise.displayName)
                         .font(.system(size: 16, weight: .semibold))
                         .lineLimit(2)
                         .foregroundStyle(effectManager.currentGlobalAccentColor)

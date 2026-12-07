@@ -299,8 +299,8 @@ final class AIExerciseDetailGenerator {
           - Numeric values must be finite, non-negative, and realistic.
         """
 
-        @Sendable func makeSession() -> LanguageModelSession {
-            LanguageModelSession(instructions: baseInstructions)
+        @Sendable func makeSession() -> GenerationModelSession {
+            GenerationModelSession(instructions: baseInstructions)
         }
 
         @Sendable func shortPause() async { try? await Task.sleep(nanoseconds: 300_000_000) }
@@ -333,6 +333,7 @@ final class AIExerciseDetailGenerator {
                     await shortPause()
                     return result
                 } catch {
+                    if let failure = GenerationSource.onlineFailure?.withLock({ $0 }) { throw failure }
                     lastError = error
                     emitLog("  ⚠️ \(step) failed on attempt \(attempt): \(error.localizedDescription)", onLog: onLog)
                     if attempt <= retries {

@@ -119,7 +119,7 @@ struct WrappingSegmentedControl<T: Hashable & Identifiable & CaseIterable & RawR
     private func segmentButton(for item: T) -> some View {
         let isSelected = selection == item
         let itemTint = selectionTint?(item)
-        let itemTitle = String(localized: String.LocalizationValue(item.rawValue))
+        let itemTitle = LocalizedStringKey(item.rawValue)
 
         Button(action: {
             // Анимация за местене на фона

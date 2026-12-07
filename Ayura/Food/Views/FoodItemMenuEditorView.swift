@@ -247,7 +247,13 @@ struct FoodItemMenuEditorView: View {
     // MARK: - Body & Toolbar
     // ==== ФАЙЛ: FoodItemMenuEditorView.swift ====
     
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+    }
+
+    @ViewBuilder private var editorContent: some View {
         NavigationStack(path: $path) {
             ZStack {
                 VStack(spacing: 0) {
@@ -423,7 +429,7 @@ struct FoodItemMenuEditorView: View {
                         if !isSearchFieldFocused &&
                             !isSaving &&
                             !showPopover &&
-                            GlobalState.aiAvailability != .deviceNotEligible &&
+                            (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) &&
                             isAIButtonEnabledGlobally{
                             AIButton(geometry: geometry)
                         }
@@ -679,7 +685,7 @@ struct FoodItemMenuEditorView: View {
                     }
                     
                     // +++ ПРОМЯНА: секция за Menu prompts +++
-                    if GlobalState.aiAvailability != .deviceNotEligible && isAIButtonEnabledGlobally{
+                    if (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) && isAIButtonEnabledGlobally{
                         let menuPrompts = allPrompts.filter { $0.type == .menu }
                         
                         if !menuPrompts.isEmpty {
@@ -2016,8 +2022,8 @@ struct FoodItemMenuEditorView: View {
     private func splitRows(_ rows: [NutrientRow], priorityNames: Set<String>) -> (prio: [NutrientRow], other: [NutrientRow]) {
         (rows.filter { priorityNames.contains($0.label) }, rows.filter { !priorityNames.contains($0.label) })
     }
-    private func label(for vitamin: Vitamin) -> String { vitaminLabelById[vitamin.key] ?? vitamin.name }
-    private func label(for mineral: Mineral) -> String { mineralLabelById[mineral.key] ?? mineral.name }
+    private func label(for vitamin: Vitamin) -> String { vitaminLabelById[vitamin.key] ?? vitamin.displayName }
+    private func label(for mineral: Mineral) -> String { mineralLabelById[mineral.key] ?? mineral.displayName }
     
     private func vitaminRows() -> [NutrientRow] {
         [.init(label: String(localized: "Vit A"), unit: "µg RAE", field: nutBinding(\.vitaminA_RAE, state: $vitamins, unit: "µg")),
@@ -2166,7 +2172,7 @@ struct FoodItemMenuEditorView: View {
                     saveAIButtonPosition()
                 } else {
                     // Тап (без реален drag)
-                    handleAITap()
+                    choosingGenerationSource = true
                 }
                 
                 aiIsDragging = false
@@ -2218,7 +2224,7 @@ struct FoodItemMenuEditorView: View {
         NotificationCenter.default.post(name: .snoozeAds, object: nil)
         
         // 1. Проверка за наличност на AI (Apple Intelligence статус)
-        guard ensureAIAvailableOrShowMessage() else { return }
+        guard GenerationSource.current == .openAI || ensureAIAvailableOrShowMessage() else { return }
         
         // 2. Трябва да има профил
         guard let profile = self.profile else {
@@ -2234,7 +2240,7 @@ struct FoodItemMenuEditorView: View {
         
         // 4. Логика за АБОНАМЕНТ / РЕКЛАМИ
         // 4.1 Платен план – без реклами
-        if !AdsConfiguration.shouldShowAds {
+        if GenerationSource.current == .openAI || !AdsConfiguration.shouldShowAds {
             print("💎 Premium user: Skipping ad for menu generation.")
             startMenuAIGeneration(profile: profile, promptTexts: promptTexts)
             return

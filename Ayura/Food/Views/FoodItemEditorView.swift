@@ -207,7 +207,13 @@ struct FoodItemEditorView: View {
         _servingWeightString = State(initialValue: initialDisplayWeightString)
     }
 
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+    }
+
+    @ViewBuilder private var editorContent: some View {
            ZStack {
                VStack(spacing: 0) {
                    customToolbar
@@ -263,7 +269,7 @@ struct FoodItemEditorView: View {
                    Group {
                        if !isSaving &&
                           !showAlert &&
-                          GlobalState.aiAvailability != .deviceNotEligible &&
+                          (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) &&
                           openMenu == .none &&
                           isAIButtonEnabledGlobally{ 
                            AIButton(geometry: geometry)
@@ -417,7 +423,7 @@ struct FoodItemEditorView: View {
             .glassCardStyle(cornerRadius: 20)
             Spacer()
 
-            Text(food == nil ? "Add Food" : "Edit Food")
+            Text(food == nil ? LocalizedStringKey("Add Food") : LocalizedStringKey("Edit Food"))
                 .font(.headline)
                 .foregroundStyle(effectManager.currentGlobalAccentColor)
 
@@ -1347,8 +1353,8 @@ struct FoodItemEditorView: View {
          rows.filter { !priorityNames.contains($0.label) })
     }
     
-    private func label(for vitamin: Vitamin) -> String { vitaminLabelById[vitamin.key] ?? vitamin.name }
-    private func label(for mineral: Mineral) -> String { mineralLabelById[mineral.key] ?? mineral.name }
+    private func label(for vitamin: Vitamin) -> String { vitaminLabelById[vitamin.key] ?? vitamin.displayName }
+    private func label(for mineral: Mineral) -> String { mineralLabelById[mineral.key] ?? mineral.displayName }
     
     private func vitaminRows() -> [(row: NutrientRow, focusID: FocusableField)] {
         return [
@@ -1753,7 +1759,7 @@ extension FoodItemEditorView {
                     saveAIButtonPosition()
                 } else {
                     // Тап (без реален drag)
-                    handleAITap()
+                    choosingGenerationSource = true
                 }
                 
                 aiIsDragging = false
@@ -1807,7 +1813,7 @@ extension FoodItemEditorView {
         NotificationCenter.default.post(name: .snoozeAds, object: nil)
         
         // 1. Проверка за наличност на AI (Apple Intelligence статуси и т.н.)
-        guard ensureAIAvailableOrShowMessage() else { return }
+        guard GenerationSource.current == .openAI || ensureAIAvailableOrShowMessage() else { return }
         
         // 2. Валидация на името (преди да караме потребителя да гледа реклами)
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -1819,7 +1825,7 @@ extension FoodItemEditorView {
         // 3. Логика за АБОНАМЕНТ / РЕКЛАМИ (същата схема като при упражненията)
         
         // 3.1 Платен план – без реклами
-        if !AdsConfiguration.shouldShowAds {
+        if GenerationSource.current == .openAI || !AdsConfiguration.shouldShowAds {
             print("💎 Premium user: Skipping ad for food detail generation.")
             startFoodDetailAIGeneration()
             return

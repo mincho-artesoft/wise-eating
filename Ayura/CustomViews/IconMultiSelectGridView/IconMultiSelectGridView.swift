@@ -2,6 +2,7 @@ import SwiftUI
 
 protocol SelectableItem: Identifiable, Hashable {
     var name: String { get }
+    var displayName: String { get }
     // An optional name for a SF Symbol or asset image.
     var iconName: String? { get }
     // A fallback for text-based icons if no image is available.
@@ -48,7 +49,7 @@ struct IconMultiSelectGridView<Item: SelectableItem>: View {
         if searchText.isEmpty {
             return items
         } else {
-            return items.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+            return items.filter { $0.displayName.localizedCaseInsensitiveContains(searchText) || $0.name.localizedCaseInsensitiveContains(searchText) }
         }
     }
     
@@ -64,7 +65,7 @@ struct IconMultiSelectGridView<Item: SelectableItem>: View {
             HStack {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(effectManager.currentGlobalAccentColor.opacity(0.7))
-                TextField(searchPrompt, text: $searchText, prompt: Text("Search...").foregroundColor(effectManager.currentGlobalAccentColor.opacity(0.6)))
+                TextField(searchPrompt, text: $searchText, prompt: Text(searchPrompt).foregroundColor(effectManager.currentGlobalAccentColor.opacity(0.6)))
                     .foregroundColor(effectManager.currentGlobalAccentColor)
             }
             .padding()
@@ -144,7 +145,7 @@ private struct IconSelectItemView<Item: SelectableItem>: View {
                 }
                 .frame(width: iconSize.width, height: iconSize.height) // Използваме новия параметър за размер
                 if !dissableText{
-                    Text(item.name)
+                    Text(item.displayName)
                         .font(.subheadline)
                         .fontWeight(.medium)
                         .multilineTextAlignment(.center)

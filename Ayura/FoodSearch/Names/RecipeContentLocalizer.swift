@@ -74,9 +74,13 @@ struct RecipeContentLocalizer: Sendable {
 
     // MARK: Active language
 
-    nonisolated(unsafe) static var active: RecipeContentLocalizer? = bundled(
-        for: Locale.preferredLanguages.first ?? "en"
-    )
+    private static let activeResource = LanguageResource<RecipeContentLocalizer?> { language in
+        bundled(for: language)
+    }
+
+    static var active: RecipeContentLocalizer? {
+        activeResource.value
+    }
 
     static func bundled(for languageIdentifier: String, in bundle: Bundle = .main) -> RecipeContentLocalizer? {
         guard let english = lines(of: "recipe_content.en", in: bundle) else { return nil }

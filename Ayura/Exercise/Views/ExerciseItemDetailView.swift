@@ -342,7 +342,7 @@ struct ExerciseItemDetailView: View {
     
     private var textInfoSection: some View {
         VStack(spacing: 16) {
-            Text(item.name)
+            Text(item.displayName)
                 .font(.largeTitle.weight(.bold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -428,7 +428,7 @@ struct ExerciseItemDetailView: View {
                                         size: 44,
                                         cornerRadius: 10
                                     )
-                                    Text(exercise.name)
+                                    Text(exercise.displayName)
                                         .foregroundColor(effectManager.currentGlobalAccentColor)
                                     Spacer()
                                     Text("\(link.durationSeconds.clean) sec")

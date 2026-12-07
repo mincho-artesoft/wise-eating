@@ -217,7 +217,7 @@ final class AIWorkoutGenerator {
             """
         }
         
-        let session = LanguageModelSession(instructions: instructions)
+        let session = GenerationModelSession(instructions: instructions)
         let prompt = """
         USER'S GOAL/PROMPTS: "\(prompts.joined(separator: ", "))"
         WORKOUT DURATION: \(totalDuration) seconds
@@ -272,7 +272,7 @@ final class AIWorkoutGenerator {
             """
         }
         
-        let session = LanguageModelSession(instructions: instructions)
+        let session = GenerationModelSession(instructions: instructions)
         let prompt = """
         WORKOUT NAME: "\(workoutName)"
         EXACT TOTAL DURATION: \(totalDuration) seconds (\(totalDuration / 60) minutes)

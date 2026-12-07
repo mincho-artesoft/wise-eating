@@ -4,10 +4,7 @@ import Foundation
 /// Each is on unless turned off, with a launch argument (`-newOnboarding NO`)
 /// or the same UserDefaults key, so the earlier variant stays one flag away.
 enum FeatureFlags {
-    /// The first-run flow in five screens (welcome, about you, height and
-    /// weight, constitution, allergies) instead of the 13-step profile
-    /// wizard. The calendar is asked for at the end, with the reason, and not
-    /// at launch; the consent form for ads waits until a profile exists.
+    /// Short first-run profile setup with grouped personal details.
     static var newOnboarding: Bool { isOn("newOnboarding") }
 
     /// One screen with one recommended plan, shown after the person has used

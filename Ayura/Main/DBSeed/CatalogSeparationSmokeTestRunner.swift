@@ -533,6 +533,26 @@ enum CatalogSeparationSmokeTestRunner {
             throw SmokeError.failed("post-separation plan probe inputs are missing")
         }
 
+        let jobInput = AIGenerationJob.InputParameters(
+            startDate: nil, numberOfDays: nil, specificMeals: nil, mealsToFill: nil,
+            existingMeals: nil, selectedPrompts: nil, mealTimings: nil,
+            foodNameToGenerate: "Routing probe", preCreatedItemID: nil
+        )
+        guard let job = try AIManager.persistJob(
+            profileID: profile.id, input: jobInput, jobType: .foodItemDetail, in: container
+        ) else { throw SmokeError.failed("food generation job was not saved") }
+        try require(
+            job.profile?.id == profile.id && job.modelContext === context
+                && job.persistentModelID.storeIdentifier == userStoreIdentifier
+                && job.inputParameters?.foodNameToGenerate == "Routing probe",
+            "food generation job has the wrong profile, input or store"
+        )
+        job.status = .running
+        try context.save()
+        context.delete(job)
+        try context.save()
+        print("AI_JOB_ROUTING|PASS|food-detail")
+
         // New and edited meal/training plans must be committed entirely in
         // the user store while catalogue selections remain scalar UUIDs.
         let routedMealPlan = MealPlan(

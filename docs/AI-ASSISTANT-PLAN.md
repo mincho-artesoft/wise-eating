@@ -101,7 +101,7 @@ and LiveVoiceTranslator).
   Notifications V2 (grant on SUBSCRIBED/DID_RENEW/ONE_TIME_CHARGE, reverse on
   REFUND/REVOKE).
 - Free use: a 60-second voice demo once per user and per sha256(device secret); no
-  DeviceCheck, no App Attest.
+  DeviceCheck.
 - Tests: Jest with hand-written in-memory Prisma fakes and `global.fetch` mocked.
 - **Single-tenant**: no app id anywhere; bundle id, catalog and prompt are environment
   or code constants.
@@ -170,7 +170,7 @@ Ayura/AI/Assistant/
               AssistantSpeechRecognizer.swift (SFSpeechRecognizer, on-device, app language)
   OpenAI/     OpenAIEngine.swift, AssistantBackendClient.swift,
               AssistantRealtimeSocket.swift, AssistantRealtimeAudio.swift,
-              AssistantDeviceIdentity.swift (keychain id, DeviceCheck, App Attest)
+              AssistantDeviceIdentity.swift (keychain id, DeviceCheck)
   Views/      AssistantEntrySheet.swift (Speak / Type / Photo), AssistantChatView.swift,
               AssistantPreviewCard.swift, AssistantPhotoConsentView.swift,
               AssistantCreditsBadge.swift, AssistantVoiceConstitutionView.swift
@@ -268,9 +268,8 @@ ledger, StoreKit verifier, Jest), deployed as its own container next to the exis
 one on the Hetzner host, with its **own** database on the shared Postgres server.
 
 Endpoints (`/api` prefix):
-- `POST /devices/register {installId, deviceCheckToken, attestation?, keyId?}` →
-  JWT; App Attest key attestation verified once per key; DeviceCheck token kept to
-  query/set bits.
+- `POST /devices/register {installId}` →
+  device JWT.
 - `GET /wallet` → balance, grant availability.
 - `POST /grants/onboarding` → 60 credits once: checks DeviceCheck bit 0 (Apple
   `query_two_bits`), our `OnboardingGrant` table by device-check hash and install id;
@@ -324,8 +323,7 @@ Deploy steps and environment variables: see section 8 (filled in phase 2).
    or simulator runtime here, backend not deployed).
 4. **Onboarding bonus** — on the constitution step, "Talk it through with the
    assistant (free)" appears only when the backend says the welcome credits are
-   available for this device; it claims them (DeviceCheck token + App Attest
-   assertion), then the voice asks the same 12 questions (server prompt generated
+   available for this device; it claims them (DeviceCheck token), then the voice asks the same 12 questions (server prompt generated
    from `AyurvedaConstitution.swift`, test keeps them equal); `set_constitution`
    fills the same answer array and the same scoring; the first day plan is
    offered and made after the profile exists (Apple Intelligence) or from the
@@ -371,7 +369,7 @@ notifications arrived); the two credit packs exist in App Store Connect as draft
 DeviceCheck key `GYG7RW3732` is installed on the server; Apple accepts its signed
 requests; `DEVICECHECK_REQUIRED=true` and the welcome credits are on again: a grant
 without a DeviceCheck token is refused (403) and a forged token gets nothing.
-`APP_ATTEST_REQUIRED` stays false until a release built with the entitlement is live.
+The app and backend no longer use App Attest.
 Not yet tried: the grant, voice and a sandbox purchase from a real iPhone.
 
 **Admin** (image `20261128b`, deployed 2026-11-28): `https://ayura-api.wonek.com/api/admin`
@@ -398,8 +396,7 @@ under `/api`: `devices/challenge`, `devices/register`, `wallet`, `grants/onboard
 Migration `prisma/migrations/20261128120000_init`. Tests: `npm test` starts a
 throwaway Postgres in `.test-db/` (private port and socket, removed afterwards),
 applies the migration and runs 20 Jest tests with OpenAI, DeviceCheck and the App
-Store mocked (`global.fetch` replaced; no network). App Attest is tested with an
-openssl-made chain carrying Apple's nonce extension, and against Apple's real root.
+Store mocked (`global.fetch` replaced; no network).
 
 **Server-side rules enforced:** instructions and tools come only from
 `server/assistant-backend/assistant/` (the app picks a purpose); the tools file must
@@ -441,7 +438,7 @@ heartbeat for 90 s, are swept and charged only up to their last heartbeat; photo
 `MIN_CREDITS_TO_START`, `VOICE_FLOOR_CREDITS_PER_MINUTE`, `VOICE_SESSION_MAX_MINUTES`,
 `CREDITS_PACK_SMALL`, `CREDITS_PACK_LARGE`, `CREDITS_SUB_MONTHLY`, `CREDITS_SUB_YEARLY`,
 `APPLE_TEAM_ID`, `APPLE_BUNDLE_ID`, `APPLE_APP_APPLE_ID`, `APPLE_ENVIRONMENT`,
-`APP_ATTEST_REQUIRED`, `APP_ATTEST_ALLOW_DEVELOPMENT`, `DEVICECHECK_REQUIRED`,
+`DEVICECHECK_REQUIRED`,
 `APPLE_DEVICECHECK_KEY_ID`, `APPLE_DEVICECHECK_PRIVATE_KEY` (a DeviceCheck key from
 the Apple developer account), `ALLOW_UNVERIFIED_STOREKIT_JWS` (false in production).
 
@@ -454,11 +451,6 @@ section 8; the host name (e.g. `ayura-api.wonek.com`); creating the `ayura_assis
 database on the shared Postgres; putting the OpenAI key into the server env file.
 
 **Apple developer account:**
-- Enable **App Attest** for the app's App ID, then add the entitlement
-  `com.apple.developer.devicecheck.appattest-environment = production` to
-  `Ayura/AyurvedaAsanaYoga.entitlements` (not added now: signing would fail until
-  the capability exists). Until then the app registers without App Attest, and the
-  server must run with `APP_ATTEST_REQUIRED=false`.
 - Create a **DeviceCheck key** (Certificates, IDs & Profiles → Keys) for
   `APPLE_DEVICECHECK_KEY_ID` / `APPLE_DEVICECHECK_PRIVATE_KEY`.
 
@@ -470,7 +462,7 @@ database on the shared Postgres; putting the OpenAI key into the server env file
 - App Store Server Notifications V2 URL → `https://<host>/api/app-store/notifications`
   (check first that no other service already uses this app's notification URL).
 - App Privacy answers: audio (voice) and photos are sent to OpenAI as a processor
-  when the person uses the online assistant; DeviceCheck/App Attest identifiers.
+  when the person uses the online assistant; DeviceCheck identifiers.
   Review notes: what the assistant does, that it is a wellness tool, not medical.
 
 **Numbers to decide** (server environment, defaults in brackets):

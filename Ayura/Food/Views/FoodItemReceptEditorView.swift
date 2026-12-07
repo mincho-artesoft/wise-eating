@@ -133,7 +133,7 @@ struct FoodItemReceptEditorView: View {
         !isSaving &&
         !showPopover &&
         !showReplacePicker &&
-        GlobalState.aiAvailability != .deviceNotEligible &&
+        (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) &&
         isAIButtonEnabledGlobally
     }
     @State private var isSaving = false
@@ -234,7 +234,13 @@ struct FoodItemReceptEditorView: View {
     }
     
     // MARK: - Body & Toolbar
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+    }
+
+    @ViewBuilder private var editorContent: some View {
         ZStack {
             VStack(spacing: 0) {
                 customToolbar
@@ -1843,8 +1849,8 @@ struct FoodItemReceptEditorView: View {
     private func splitRows(_ rows: [NutrientRow], priorityNames: Set<String>) -> (prio: [NutrientRow], other: [NutrientRow]) {
         (rows.filter { priorityNames.contains($0.label) }, rows.filter { !priorityNames.contains($0.label) })
     }
-    private func label(for vitamin: Vitamin) -> String { vitaminLabelById[vitamin.key] ?? vitamin.name }
-    private func label(for mineral: Mineral) -> String { mineralLabelById[mineral.key] ?? mineral.name }
+    private func label(for vitamin: Vitamin) -> String { vitaminLabelById[vitamin.key] ?? vitamin.displayName }
+    private func label(for mineral: Mineral) -> String { mineralLabelById[mineral.key] ?? mineral.displayName }
     
     private func vitaminRows() -> [NutrientRow] {
         [.init(label: String(localized: "Vit A"), unit: "µg RAE", field: nutBinding(\.vitaminA_RAE, state: $vitamins, unit: "µg")),
@@ -2024,7 +2030,7 @@ struct FoodItemReceptEditorView: View {
                     saveAIButtonPosition()
                 } else {
                     // Тап (без реален drag)
-                    handleAITap()
+                    choosingGenerationSource = true
                 }
                 
                 aiIsDragging = false
@@ -2076,7 +2082,7 @@ struct FoodItemReceptEditorView: View {
         NotificationCenter.default.post(name: .snoozeAds, object: nil)
         
         // 1. Проверка за AI наличност (Apple Intelligence статус и т.н.)
-        guard ensureAIAvailableOrShowMessage() else { return }
+        guard GenerationSource.current == .openAI || ensureAIAvailableOrShowMessage() else { return }
         
         // 2. Трябва име на рецептата
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -2095,7 +2101,7 @@ struct FoodItemReceptEditorView: View {
         // 4. Логика за АБОНАМЕНТ / РЕКЛАМИ
         
         // 4.1 Платен план – без реклами
-        if !AdsConfiguration.shouldShowAds {
+        if GenerationSource.current == .openAI || !AdsConfiguration.shouldShowAds {
             print("💎 Premium user: Skipping ad for recipe generation.")
             startRecipeAIGeneration(for: profile)
             return

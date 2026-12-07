@@ -232,6 +232,7 @@ public final class ShoppingTwoWayPinnedSingleDayMultiCalendarContainerView: UIVi
         navBar.frame = CGRect(x: 0, y: topOffset, width: bounds.width - 2, height: navBarHeight)
         
         let df = DateFormatter()
+        df.locale = AppLanguage.formattingLocale
         df.dateFormat = "LLLL"
         monthLabel.text = df.string(from: fromDate)
         monthLabel.textColor = UIColor(effectManager.currentGlobalAccentColor)

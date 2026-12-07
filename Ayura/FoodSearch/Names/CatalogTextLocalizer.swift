@@ -39,13 +39,21 @@ struct CatalogTextLocalizer: Sendable {
 
     // MARK: Active language
 
-    nonisolated(unsafe) static var practices: CatalogTextLocalizer? = bundled(
-        "practice_content", for: Locale.preferredLanguages.first ?? "en"
-    )
+    private static let practicesResource = LanguageResource<CatalogTextLocalizer?> { language in
+        bundled("practice_content", for: language)
+    }
 
-    nonisolated(unsafe) static var yoga: CatalogTextLocalizer? = bundled(
-        "yoga_content", for: Locale.preferredLanguages.first ?? "en"
-    )
+    static var practices: CatalogTextLocalizer? {
+        practicesResource.value
+    }
+
+    private static let yogaResource = LanguageResource<CatalogTextLocalizer?> { language in
+        bundled("yoga_content", for: language)
+    }
+
+    static var yoga: CatalogTextLocalizer? {
+        yogaResource.value
+    }
 
     static func bundled(
         _ prefix: String,

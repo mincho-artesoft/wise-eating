@@ -579,6 +579,7 @@ public final class TwoWayPinnedSingleDayMultiCalendarContainerView: UIView,
         navBar.frame = CGRect(x: 0, y: userToolbarView.frame.maxY, width: bounds.width, height: navBarHeight)
 
         let df = DateFormatter()
+        df.locale = AppLanguage.formattingLocale
         df.dateFormat = "LLLL"
         monthLabel.text = df.string(from: fromDate)
         monthLabel.textColor = UIColor(effectManager.currentGlobalAccentColor)

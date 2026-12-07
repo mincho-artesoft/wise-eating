@@ -452,6 +452,7 @@ extension CalendarDateRangePickerViewController {
 
     func getMonthLabel(date: Date) -> String {
         let formatter = DateFormatter()
+        formatter.locale = AppLanguage.formattingLocale
         formatter.dateFormat = "MMMM yyyy"
         return formatter.string(from: date)
     }
@@ -470,6 +471,7 @@ extension CalendarDateRangePickerViewController {
         }
 
         let formatter = DateFormatter()
+        formatter.locale = AppLanguage.formattingLocale
         formatter.dateFormat = "EEE"
         return formatter.string(from: date)
     }

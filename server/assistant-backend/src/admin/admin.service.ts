@@ -99,7 +99,6 @@ export class AdminService {
         onboardingGrantCredits: config.onboardingGrantCredits,
         onboardingGrantEnabled: config.onboardingGrantEnabled,
         deviceCheckRequired: config.deviceCheckRequired,
-        appAttestRequired: config.appAttestRequired,
         openAIConfigured: Boolean(config.openAIKey),
       },
       totals: {
@@ -169,7 +168,6 @@ export class AdminService {
         deviceId: g.deviceId,
         credits: g.credits,
         deviceCheckBits: g.deviceCheckBits,
-        attested: Boolean(g.attestKeyHash),
       })),
     };
   }
@@ -195,7 +193,6 @@ export class AdminService {
         installId: d.installId,
         createdAt: d.createdAt,
         lastSeenAt: d.lastSeenAt,
-        attested: Boolean(d.attestKeyId),
         blocked: d.blocked,
         welcomeCredits: granted.has(d.id),
         credits: credits(balances[i]),
@@ -221,8 +218,6 @@ export class AdminService {
         appAccountToken: device.appAccountToken,
         createdAt: device.createdAt,
         lastSeenAt: device.lastSeenAt,
-        attested: Boolean(device.attestKeyId),
-        attestedAt: device.attestedAt,
         blocked: device.blocked,
         credits: credits(balance),
       },

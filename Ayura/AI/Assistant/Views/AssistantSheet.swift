@@ -13,6 +13,7 @@ struct AssistantSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var effectManager = EffectManager.shared
 
+    @StateObject private var generationSourceRequest = GenerationSourceRequest()
     @StateObject private var holder = Holder()
     @StateObject private var speech = AssistantSpeechRecognizer()
     @StateObject private var voice = AssistantVoiceSession()
@@ -20,11 +21,6 @@ struct AssistantSheet: View {
     @AppStorage("assistant.useOpenAI") private var useOpenAI = false
     @State private var showCreditsFromBar = false
     @State private var draft = ""
-    @State private var mode: InputMode?
-    @State private var showConstraints = false
-    @FocusState private var textFocused: Bool
-
-    enum InputMode { case speak, type }
 
     /// Holds the session so it survives view updates and is made once.
     @MainActor
@@ -42,8 +38,6 @@ struct AssistantSheet: View {
                         voice: voice,
                         online: onlineEnabled,
                         draft: $draft,
-                        mode: $mode,
-                        textFocused: $textFocused,
                         onMakeDayPlan: onMakeDayPlan
                     )
                 } else {
@@ -61,20 +55,14 @@ struct AssistantSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Text("Close") }
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { showConstraints = true } label: {
-                        Label { Text("Dietary constraints") } icon: { Image(systemName: "list.bullet.clipboard") }
-                    }
-                }
-            }
-            .sheet(isPresented: $showConstraints) {
-                NavigationStack { DietaryConstraintsView(profileID: profile.id) }
             }
         }
+        .generationSourceRequest(generationSourceRequest)
         .tint(effectManager.currentGlobalAccentColor)
         .onAppear {
             if holder.session == nil {
                 let session = AssistantSession(profile: profile, container: modelContext.container)
+                session.toolbox.chooseGenerationSource = { await generationSourceRequest.choose() }
                 session.toolbox.now = { Self.moment(on: day) }
                 holder.session = session
                 holder.objectWillChange.send()
@@ -137,8 +125,7 @@ struct AssistantConversationView: View {
     @State private var showPhotoPicker = false
     @State private var photoItem: PhotosPickerItem?
     @State private var showCredits = false
-    @Binding var mode: AssistantSheet.InputMode?
-    var textFocused: FocusState<Bool>.Binding
+    @State private var hasStartedVoiceInput = false
     let onMakeDayPlan: () -> Void
 
     private var lists: [AssistantPendingAction] { session.pending.filter(\.isFoodList) }
@@ -153,8 +140,8 @@ struct AssistantConversationView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        if session.messages.isEmpty && mode == nil {
-                            startChoices
+                        if session.messages.isEmpty && !hasStartedVoiceInput {
+                            planActions
                         }
                         ForEach(session.messages) { message in
                             AssistantMessageRow(message: message)
@@ -257,64 +244,29 @@ struct AssistantConversationView: View {
         }
     }
 
-    private var startChoices: some View {
+    private var planActions: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Tell me what you ate, or ask for a plan.")
-                .font(.headline)
-            Text("For example: \"two eggs and a slice of bread with butter for breakfast\".")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 12) {
-                choice(String(localized: "Speak"), systemImage: "mic.fill") {
-                    mode = .speak
-                    startListening()
-                }
-                choice(String(localized: "Type"), systemImage: "keyboard") {
-                    mode = .type
-                    textFocused.wrappedValue = true
-                }
-                choice(String(localized: "Photo"), systemImage: "camera") { showPhotoConsent = true }
-                    .disabled(!online)
-                    .opacity(online ? 1 : 0.45)
-            }
-            if online {
-                Text("Send a photo of a prescription, lab results or a note; I will list the dietary restrictions in it for you to check.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("Photos of a prescription or lab report need the online assistant; the on-device assistant cannot read documents.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
             if AssistantOnboardingOffer.firstPlanRequested {
                 Button {
                     AssistantOnboardingOffer.firstPlanRequested = false
                     Task { await session.send(String(localized: "Make my first day plan for tomorrow, for my constitution, allergies and constraints.")) }
                 } label: {
                     Label { Text("Make my first day plan") } icon: { Image(systemName: "sun.max") }
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
             }
             Button(action: onMakeDayPlan) {
                 Label { Text("Make a plan for this day") } icon: { Image(systemName: "sparkles") }
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
+            .buttonStyle(.borderedProminent)
             .padding(.top, 4)
             Text("A wellness and food-logging tool, not medical advice.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.top, 8)
         }
-    }
-
-    private func choice(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: systemImage).font(.title2)
-                Text(title).font(.subheadline.weight(.semibold))
-            }
-            .frame(maxWidth: .infinity, minHeight: 72)
-        }
-        .buttonStyle(.bordered)
     }
 
     private var inputBar: some View {
@@ -324,7 +276,7 @@ struct AssistantConversationView: View {
                     speech.stop()
                     Task { await voice.stop() }
                 } else {
-                    mode = .speak
+                    hasStartedVoiceInput = true
                     startListening()
                 }
             } label: {
@@ -355,7 +307,6 @@ struct AssistantConversationView: View {
                 TextField(String(localized: "Type a message"), text: $draft, axis: .vertical)
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...4)
-                    .focused(textFocused)
                     .submitLabel(.send)
                     .onSubmit(sendDraft)
                 Button(action: sendDraft) {

@@ -103,10 +103,9 @@ final class DayCell: UICollectionViewCell {
                    progress: Double?,
                    animate: Bool = true)
     {
-        let eFmt = DateFormatter(); eFmt.dateFormat = "EEEEE"
-        let dFmt = DateFormatter(); dFmt.dateFormat = "d"
-        dayOfWeekLabel.text = eFmt.string(from: date).uppercased()
-        dayNumberLabel.text = dFmt.string(from: date)
+        let locale = AppLanguage.formattingLocale
+        dayOfWeekLabel.text = date.formatted(.dateTime.weekday(.narrow).locale(locale)).uppercased(with: locale)
+        dayNumberLabel.text = date.formatted(.dateTime.day().locale(locale))
 
         let isToday = Calendar.current.isDateInToday(date)
 

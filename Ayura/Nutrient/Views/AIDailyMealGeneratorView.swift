@@ -72,7 +72,13 @@ struct AIDailyMealGeneratorView: View {
     }
     
     
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: handleAITap)
+    }
+
+    @ViewBuilder private var editorContent: some View {
         NavigationStack(path: $path) {
             ZStack {
                 ThemeBackgroundView().ignoresSafeArea()
@@ -164,7 +170,7 @@ struct AIDailyMealGeneratorView: View {
     private var mainContent: some View {
         VStack(spacing: 20) {
             let mealPlanPrompts = allPrompts.filter { $0.type == .nutritionsDetailМealPlan }
-            if GlobalState.aiAvailability != .deviceNotEligible && isAIButtonEnabledGlobally{
+            if (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) && isAIButtonEnabledGlobally{
                 VStack(spacing: 12) {
                     if !mealPlanPrompts.isEmpty {
                         promptsSection
@@ -427,7 +433,7 @@ struct AIDailyMealGeneratorView: View {
                     saveAIButtonPosition()
                 } else {
                     // Тап (без реален drag)
-                    handleAITap()
+                    choosingGenerationSource = true
                 }
                 
                 aiIsDragging = false
@@ -454,7 +460,7 @@ struct AIDailyMealGeneratorView: View {
         guard !selectedMealNames.isEmpty else { return }
         
         // 1) Платен план – без реклами
-        if !AdsConfiguration.shouldShowAds {
+        if GenerationSource.current == .openAI || !AdsConfiguration.shouldShowAds {
             print("💎 Premium user: Skipping ad for daily meal generation.")
             generateAndDismiss()
             return

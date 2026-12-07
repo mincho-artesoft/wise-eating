@@ -145,20 +145,20 @@ final class AssistantLiveDataSource: AssistantDataSource {
 
     // MARK: Generators
 
-    var canGeneratePlans: Bool { GlobalState.isAppleIntelligenceAvailable }
+    var canGeneratePlans: Bool { GlobalState.isAppleIntelligenceAvailable || GenerationSource.onlineAvailable }
 
     func startRecipe(named name: String) -> Bool {
-        guard GlobalState.isAppleIntelligenceAvailable else { return false }
+        guard canGeneratePlans else { return false }
         return AIManager.shared.startRecipeGeneration(for: profileModel, recipeName: name, jobType: .recipeGeneration) != nil
     }
 
     func startFood(named name: String) -> Bool {
-        guard GlobalState.isAppleIntelligenceAvailable else { return false }
+        guard canGeneratePlans else { return false }
         return AIManager.shared.startFoodDetailGeneration(for: profileModel, foodName: name, jobType: .foodItemDetail) != nil
     }
 
     func startMealPlan(days: Int, notes: [String]) -> Bool {
-        guard GlobalState.isAppleIntelligenceAvailable else { return false }
+        guard canGeneratePlans else { return false }
         let mealNames = profileModel.meals.sorted { $0.startTime < $1.startTime }.map(\.name)
         guard !mealNames.isEmpty else { return false }
         let daysAndMeals = (1...max(1, days)).reduce(into: [Int: [String]]()) { $0[$1] = mealNames }

@@ -40,6 +40,8 @@ struct AyurvedaAsanaYogaApp: App {
     @ObservedObject private var subscriptionManager = SubscriptionManager.shared
     @ObservedObject private var effectManager = EffectManager.shared
     
+    @AppStorage(AppLanguage.preferenceKey) private var language = ""
+
     @AppStorage("isFirstAppLaunch") private var isFirstAppLaunch: Bool = true
     
     @StateObject private var bootstrap = DatabaseBootstrapController()
@@ -49,6 +51,7 @@ struct AyurvedaAsanaYogaApp: App {
     init() { AyurvedaAsanaYogaLaunchProbe.event("app-init") }
 
     var body: some Scene {
+        let locale = language.isEmpty ? Locale.autoupdatingCurrent : Locale(identifier: AppLanguage.identifier(for: language))
         WindowGroup {
             Group {
             if Self.isLoadingPreview || bootstrap.isPreparing {
@@ -125,6 +128,12 @@ struct AyurvedaAsanaYogaApp: App {
                 )
                 .preferredColorScheme(effectManager.appColorScheme)
             }
+            }
+            .environment(\.locale, locale)
+            .environment(\.layoutDirection, Locale.Language(identifier: AppLanguage.identifier(for: language)).characterDirection == .rightToLeft ? .rightToLeft : .leftToRight)
+            .onChange(of: language) { _, selection in
+                AppLanguage.apply(selection)
+                SearchIndexStore.shared.rebuildLocalizedNames()
             }
             .task {
                 guard !Self.isLoadingPreview else { return }

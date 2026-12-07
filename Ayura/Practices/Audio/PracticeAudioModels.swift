@@ -93,14 +93,16 @@ enum PracticeAudioAssetResolver {
     /// The narration in the user's language, when the bundle has it:
     /// narration/<language>/manifest.json. A language without its own voice
     /// hears the English one with the translated cues on screen.
-    private static let localizedNarrationManifest: RecordedNarrationManifest? = {
-        for language in narrationLanguages(for: Locale.preferredLanguages.first ?? "en") {
+    private static var localizedNarrationManifest: RecordedNarrationManifest? { narration.value }
+
+    private static let narration = LanguageResource<RecordedNarrationManifest?> { language in
+        for language in narrationLanguages(for: language) {
             if let manifest = narrationManifest(at: "narration/\(language)/manifest.json") {
                 return manifest
             }
         }
         return nil
-    }()
+    }
 
     /// The narration folders to look for, most specific first. Spanish of any
     /// region falls back to the Latin American voice, the only Spanish one.

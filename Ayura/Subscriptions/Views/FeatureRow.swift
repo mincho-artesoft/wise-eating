@@ -2,7 +2,7 @@ import SwiftUI
 
 // Shared helper for bullet-list
 struct FeatureRow: View {
-    let feature: String
+    let feature: LocalizedStringKey
     @ObservedObject private var effectManager = EffectManager.shared // Добавяме EffectManager
 
     var body: some View {
@@ -33,6 +33,7 @@ struct RemoveAdsSubscriptionView: View {
             VStack(alignment: .leading, spacing: 8) {
                 FeatureRow(feature: "All Base Plan features")
                 FeatureRow(feature: "Enjoy an ad-free experience")
+                FeatureRow(feature: "100 AI credits / month")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -56,6 +57,7 @@ struct AdvancedSubscriptionView: View {
             VStack(alignment: .leading, spacing: 8) {
                 FeatureRow(feature: "All Remove Ads Plan features")
                 FeatureRow(feature: "Up to 4 profiles")
+                FeatureRow(feature: "250 AI credits / month")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -78,7 +80,7 @@ struct PremiumSubscriptionView: View {
             VStack(alignment: .leading, spacing: 8) {
                 FeatureRow(feature: "All Advanced Plan features")
                 FeatureRow(feature: "Up to 12 profiles")
-
+                FeatureRow(feature: "500 AI credits / month")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,7 +106,8 @@ struct BaseSubscriptionView: View {
                 FeatureRow(feature: "Workout Tracking")
                 FeatureRow(feature: "Storage List")
                 FeatureRow(feature: "Shopping List")
-                FeatureRow(feature: "AI generation of meal plans, treaning plans, and more")
+                FeatureRow(feature: "AI generation of meal plans, training plans, and more")
+                FeatureRow(feature: "60 starter AI credits for the online assistant")
                 FeatureRow(feature: "Analytics Views")
                 FeatureRow(feature: "Notes")
                 FeatureRow(feature: "and more")

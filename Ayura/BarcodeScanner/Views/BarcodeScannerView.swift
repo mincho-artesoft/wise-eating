@@ -53,7 +53,14 @@ struct BarcodeScannerView: View {
         self.onAddFoodItem = onAddFoodItem
     }
 
+    @State private var pendingGenerationItem: ScannedItem?
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: { if let item = pendingGenerationItem { createNewFoodItemWithAIAndAdd(from: item) } })
+    }
+
+    @ViewBuilder private var editorContent: some View {
         // Проверката за интернет е премахната. Директно проверяваме за камера.
         switch permissionStatus {
         case .authorized:
@@ -266,10 +273,11 @@ struct BarcodeScannerView: View {
                     createNewFoodItemAndAdd(from: item)
                 }
             }
-            if GlobalState.aiAvailability != .deviceNotEligible {
+            if (GlobalState.aiAvailability != .deviceNotEligible || GenerationSource.onlineAvailable) {
                 if let productName = item.productName, !productName.isEmpty {
                     Button("Create New Food with AI: \"\(productName)\"") {
-                        createNewFoodItemWithAIAndAdd(from: item)
+                        pendingGenerationItem = item
+                        choosingGenerationSource = true
                     }
                 }
             }
@@ -422,7 +430,7 @@ struct BarcodeScannerView: View {
     // +++ START OF CHANGE +++
     private func createNewFoodItemWithAIAndAdd(from scannedItem: ScannedItem) {
         guard let productName = scannedItem.productName else { return }
-        guard ensureAIAvailableOrShowMessage() else { return }
+        guard GenerationSource.current == .openAI || ensureAIAvailableOrShowMessage() else { return }
 
         let newFoodItem = FoodItem(id: UUID(), name: productName, isUserAdded: true)
 

@@ -1836,6 +1836,602 @@
           }
         }
       }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga listens when you tap the microphone, so you can tell the assistant what you ate."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga يستمع عند النقر على الميكروفون، حتى تتمكن من إخبار المساعد بما أكلته."
+          }
+        },
+        "bg" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga слуша, когато докоснете микрофона, така че можете да кажете на асистента какво сте яли."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga আপনি যখন মাইক্রোফোনে ট্যাপ করেন তখন শুনতে পায়, যাতে আপনি সহকারীকে বলতে পারেন আপনি কী খেয়েছেন।"
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga escolta quan toques el micròfon, de manera que pots dir a l'assistent què has menjat."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga poslouchá, když klepnete na mikrofon, takže můžete asistentovi říct, co jste jedli."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga lytter, når du trykker på mikrofonen, så du kan fortælle assistenten, hvad du har spist."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga hört zu, wenn Sie auf das Mikrofon tippen, sodass Sie dem Assistenten mitteilen können, was Sie gegessen haben."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga ακούει όταν αγγίζετε το μικρόφωνο, ώστε να μπορείτε να πείτε στον βοηθό τι φάγατε."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga escucha cuando tocas el micrófono, para que puedas decirle al asistente lo que comiste."
+          }
+        },
+        "es-MX" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga escucha cuando tocas el micrófono, para que puedas decirle al asistente lo que comiste."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga kuuntelee, kun napautat mikrofonia, jotta voit kertoa avustajalle, mitä söit."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga écoute lorsque vous appuyez sur le microphone afin que vous puissiez dire à l'assistant ce que vous avez mangé."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga écoute lorsque vous appuyez sur le microphone afin que vous puissiez dire à l'assistant ce que vous avez mangé."
+          }
+        },
+        "gu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "જ્યારે તમે માઇક્રોફોનને ટેપ કરો છો ત્યારે Ayurveda & Asana Yoga સાંભળે છે, જેથી તમે સહાયકને કહી શકો કે તમે શું ખાધું છે."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga מאזין כשאתה מקיש על המיקרופון, כך שתוכל לספר לעוזרת מה אכלת."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga जब आप माइक्रोफ़ोन टैप करते हैं तो सुनता है, ताकि आप सहायक को बता सकें कि आपने क्या खाया।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga sluša kada dodirnete mikrofon, tako da možete reći asistentu što ste jeli."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga figyel, amikor megérinti a mikrofont, így elmondhatja az asszisztensnek, mit evett."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga mendengarkan saat Anda mengetuk mikrofon, sehingga Anda dapat memberi tahu asisten apa yang Anda makan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga ascolta quando tocchi il microfono, così puoi dire all'assistente cosa hai mangiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga はマイクをタップすると音声を聞くので、何を食べたかをアシスタントに伝えることができます。"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga микрофонды түрткен кезде тыңдайды, осылайша көмекшіге не жегеніңізді айта аласыз."
+          }
+        },
+        "kn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ನೀವು ಮೈಕ್ರೊಫೋನ್ ಅನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿದಾಗ Ayurveda & Asana Yoga ಆಲಿಸುತ್ತದೆ, ಆದ್ದರಿಂದ ನೀವು ಏನು ತಿಂದಿದ್ದೀರಿ ಎಂಬುದನ್ನು ಸಹಾಯಕಕ್ಕೆ ಹೇಳಬಹುದು."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga 마이크를 탭하면 음성을 듣고, 어시스턴트에게 무엇을 먹었는지 알려줄 수 있습니다."
+          }
+        },
+        "ml" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "നിങ്ങൾ മൈക്രോഫോൺ ടാപ്പുചെയ്യുമ്പോൾ Ayurveda & Asana Yoga ശ്രദ്ധിക്കുന്നു, അതിനാൽ നിങ്ങൾ എന്താണ് കഴിച്ചതെന്ന് അസിസ്റ്റൻ്റിനോട് പറയാനാകും."
+          }
+        },
+        "mr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "तुम्ही मायक्रोफोनवर टॅप करता तेव्हा Ayurveda & Asana Yoga ऐकतो, जेणेकरून तुम्ही काय खाल्ले आहे हे तुम्ही सहाय्यकाला सांगू शकता."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga mendengar apabila anda mengetik mikrofon, jadi anda boleh memberitahu pembantu apa yang anda makan."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga lytter når du trykker på mikrofonen, slik at du kan fortelle assistenten hva du spiste."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga luistert als je op de microfoon tikt, zodat je de assistent kunt vertellen wat je hebt gegeten."
+          }
+        },
+        "or" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ଯେତେବେଳେ ଆପଣ ମାଇକ୍ରୋଫୋନ୍ ଟ୍ୟାପ୍ କରନ୍ତି Ayurveda & Asana Yoga ଶୁଣେ, ତେଣୁ ଆପଣ କଣ ଖାଇଲେ ସହାୟକଙ୍କୁ କହିପାରିବେ |"
+          }
+        },
+        "pa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga ਤੁਹਾਡੇ ਵੱਲੋਂ ਮਾਈਕ੍ਰੋਫ਼ੋਨ 'ਤੇ ਟੈਪ ਕਰਨ 'ਤੇ ਸੁਣਦਾ ਹੈ, ਤਾਂ ਜੋ ਤੁਸੀਂ ਸਹਾਇਕ ਨੂੰ ਦੱਸ ਸਕੋ ਕਿ ਤੁਸੀਂ ਕੀ ਖਾਧਾ ਹੈ।"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga słucha, kiedy stukasz w mikrofon, dzięki czemu możesz powiedzieć asystentowi, co zjadłeś."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga escuta quando você toca no microfone, para poder contar ao assistente o que você comeu."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga ouve quando toca no microfone, para poder dizer ao assistente o que comeu."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga ascultă când atingeți microfonul, astfel încât să puteți spune asistentului ce ați mâncat."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga слушает, когда вы касаетесь микрофона, чтобы вы могли рассказать ассистенту, что вы ели."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga počúva, keď klepnete na mikrofón, takže asistentovi môžete povedať, čo ste jedli."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga posluša, ko se dotaknete mikrofona, tako da lahko pomočniku poveste, kaj ste jedli."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga lyssnar när du trycker på mikrofonen, så att du kan berätta för assistenten vad du åt."
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "மைக்ரோஃபோனைத் தட்டும்போது Ayurveda & Asana Yoga கேட்கும், எனவே நீங்கள் என்ன சாப்பிட்டீர்கள் என்பதை உதவியாளரிடம் சொல்லலாம்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "మీరు మైక్రోఫోన్‌ను నొక్కినప్పుడు Ayurveda & Asana Yoga వింటుంది, కాబట్టి మీరు ఏమి తిన్నారో అసిస్టెంట్‌కి చెప్పవచ్చు."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga ฟังเมื่อคุณแตะไมโครโฟน เพื่อให้คุณสามารถบอก Assistant ว่าคุณกินอะไรไปบ้าง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yogamikrofona dokunduğunuzda dinler, böylece asistana ne yediğinizi anlatabilirsiniz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga слухає, коли ви натискаєте мікрофон, щоб ви могли сказати помічнику, що ви їли."
+          }
+        },
+        "ur" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga جب آپ مائیکروفون کو تھپتھپاتے ہیں تو سنتا ہے، تاکہ آپ اسسٹنٹ کو بتا سکیں کہ آپ نے کیا کھایا ہے۔"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga lắng nghe khi bạn nhấn vào micrô để bạn có thể cho trợ lý biết bạn đã ăn gì."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga 当您点击麦克风时进行监听，以便您可以告诉助手您吃了什么。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga 當您點擊麥克風時進行監聽，以便您可以告訴助手您吃了什麼。"
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga turns what you say to the assistant into text, on your device when possible."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga يحول ما تقوله للمساعد إلى نص على جهازك عندما يكون ذلك ممكنًا."
+          }
+        },
+        "bg" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga превръща това, което казвате на асистента в текст, на вашето устройство, когато е възможно."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga সম্ভব হলে আপনার ডিভাইসে সহকারীকে আপনি যা বলেন তা পাঠ্যে পরিণত করে।"
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga converteix el que dius a l'assistent en text, al dispositiu quan sigui possible."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga přemění to, co říkáte asistentovi, na text na vašem zařízení, pokud je to možné."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga forvandler det, du siger til assistenten, til tekst på din enhed, når det er muligt."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga Wandelt das, was Sie dem Assistenten sagen, nach Möglichkeit auf Ihrem Gerät in Text um."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga μετατρέπει ό,τι λέτε στον βοηθό σε κείμενο, στη συσκευή σας όταν είναι δυνατόν."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga convierte lo que le dices al asistente en texto, en tu dispositivo cuando sea posible."
+          }
+        },
+        "es-MX" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga convierte lo que le dices al asistente en texto, en tu dispositivo cuando sea posible."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga muuttaa avustajalle sanomasi tekstiksi laitteellasi, jos mahdollista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga transforme ce que vous dites à l'assistant en texte, sur votre appareil lorsque cela est possible."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga transforme ce que vous dites à l'assistant en texte, sur votre appareil lorsque cela est possible."
+          }
+        },
+        "gu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga જ્યારે શક્ય હોય ત્યારે તમારા ઉપકરણ પર તમે સહાયકને જે કહો છો તે ટેક્સ્ટમાં ફેરવે છે."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga הופך את מה שאתה אומר לעוזרת לטקסט, במכשיר שלך כשאפשר."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga जब संभव हो तो आप सहायक से जो कहते हैं उसे आपके डिवाइस पर टेक्स्ट में बदल देता है।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga pretvara ono što kažete pomoćniku u tekst, na vašem uređaju kada je to moguće."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az Ayurveda & Asana Yoga szöveggé alakítja az asszisztensnek mondottakat, ha lehetséges."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga mengubah ucapan Anda kepada asisten menjadi teks, di perangkat Anda jika memungkinkan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga trasforma in testo ciò che dici all'assistente, quando possibile sul tuo dispositivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga は、可能な場合、アシスタントに話した内容をデバイス上でテキストに変換します。"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga мүмкіндігінше құрылғыңызда көмекшіге айтқаныңызды мәтінге айналдырады."
+          }
+        },
+        "kn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga ಸಾಧ್ಯವಾದಾಗ ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿ ನೀವು ಸಹಾಯಕರಿಗೆ ಏನು ಹೇಳುತ್ತೀರೋ ಅದನ್ನು ಪಠ್ಯವಾಗಿ ಪರಿವರ್ತಿಸುತ್ತದೆ."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga 가능하면 기기에서 어시스턴트에게 말하는 내용을 텍스트로 변환합니다."
+          }
+        },
+        "ml" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga, സാധ്യമാകുമ്പോൾ നിങ്ങളുടെ ഉപകരണത്തിൽ അസിസ്റ്റൻ്റിനോട് നിങ്ങൾ പറയുന്നത് ടെക്‌സ്‌റ്റാക്കി മാറ്റുന്നു."
+          }
+        },
+        "mr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga तुम्ही सहाय्यकाला जे म्हणता ते शक्य असेल तेव्हा तुमच्या डिव्हाइसवर मजकुरात बदलते."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga menukar apa yang anda katakan kepada pembantu menjadi teks, pada peranti anda apabila boleh."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga gjør det du sier til assistenten til tekst, på enheten din når det er mulig."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga zet wat u tegen de assistent zegt, om in tekst, indien mogelijk op uw apparaat."
+          }
+        },
+        "or" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga ସହାୟକଙ୍କୁ ଆପଣ କହୁଥିବା କଥାକୁ ଲେଖାରେ ପରିଣତ କରେ। ସମ୍ଭବ ହେଲେ ଏହା ଆପଣଙ୍କ ଡିଭାଇସରେ ହୁଏ।"
+          }
+        },
+        "pa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga ਤੁਹਾਡੀ ਡਿਵਾਈਸ 'ਤੇ, ਜਦੋਂ ਵੀ ਸੰਭਵ ਹੋਵੇ, ਸਹਾਇਕ ਨੂੰ ਤੁਸੀਂ ਜੋ ਕਹਿੰਦੇ ਹੋ ਉਸਨੂੰ ਟੈਕਸਟ ਵਿੱਚ ਬਦਲਦਾ ਹੈ।"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga zamienia to, co mówisz asystentowi na tekst, jeśli to możliwe, na Twoim urządzeniu."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga transforma o que você diz ao assistente em texto, no seu dispositivo, quando possível."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga transforma o que diz ao assistente em texto, no seu dispositivo, quando possível."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga transformă ceea ce îi spui asistentului în text, pe dispozitiv atunci când este posibil."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga превращает то, что вы говорите помощнику, в текст, если это возможно, на вашем устройстве."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga premení to, čo hovoríte asistentovi, na text na vašom zariadení, ak je to možné."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga spremeni tisto, kar rečete pomočniku, v besedilo v vaši napravi, ko je to mogoče."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga förvandlar det du säger till assistenten till text, på din enhet när det är möjligt."
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga, முடிந்தவரை உங்கள் சாதனத்தில் அசிஸ்டண்ட்டிடம் நீங்கள் சொல்வதை உரையாக மாற்றும்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga సాధ్యమైనప్పుడు మీ పరికరంలో మీరు అసిస్టెంట్‌కి చెప్పేదాన్ని టెక్స్ట్‌గా మారుస్తుంది."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga เปลี่ยนสิ่งที่คุณพูดกับ Assistant ให้เป็นข้อความบนอุปกรณ์ของคุณเมื่อเป็นไปได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga Asistana söylediklerinizi mümkün olduğunda cihazınızda metne dönüştürür."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga перетворює те, що ви говорите помічнику, на текст на вашому пристрої, коли це можливо."
+          }
+        },
+        "ur" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga جب ممکن ہو تو آپ کے آلہ پر اسسٹنٹ سے جو کچھ آپ کہتے ہیں اسے متن میں بدل دیتا ہے۔"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga chuyển những gì bạn nói với trợ lý thành văn bản trên thiết bị của bạn khi có thể."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga 尽可能在您的设备上将您对助手所说的话转换为文本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayurveda & Asana Yoga 盡可能在您的裝置上將您對助手所說的話轉換為文字。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

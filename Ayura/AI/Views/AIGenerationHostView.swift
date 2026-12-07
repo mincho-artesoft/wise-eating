@@ -286,7 +286,7 @@ struct AIGenerationHostView: View {
     }
     
     @ViewBuilder
-    private func settingToggleRow(title: String, isOn: Binding<Bool>) -> some View {
+    private func settingToggleRow(title: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
         HStack {
             Text(title)
                 .foregroundStyle(effectManager.currentGlobalAccentColor)

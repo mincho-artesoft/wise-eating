@@ -19,7 +19,13 @@ struct AIPlanGenerationView: View {
         _selectedMealNames = State(initialValue: Set(profile.meals.map { $0.name }))
     }
 
+    @State private var choosingGenerationSource = false
+
     var body: some View {
+        editorContent.generationSourcePicker(isPresented: $choosingGenerationSource, run: startJobAndDismiss)
+    }
+
+    @ViewBuilder private var editorContent: some View {
         ZStack {
             ThemeBackgroundView().ignoresSafeArea()
 
@@ -52,7 +58,7 @@ struct AIPlanGenerationView: View {
             daySelector
             mealSelector
 
-            Button(action: startJobAndDismiss) {
+            Button(action: { choosingGenerationSource = true }) {
                 Label("Generate Plan", systemImage: "sparkles")
                     .font(.headline.weight(.bold))
                     .frame(maxWidth: .infinity)

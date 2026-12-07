@@ -10,11 +10,17 @@ enum YogaSearchIndex {
     /// the bundle has no yoga names for. Same file format as the food names:
     /// yoga_name_segments.en.z and yoga_names.<language>.z, written by
     /// tools/food-names/pack.py --catalog yoga.
-    nonisolated(unsafe) static var names: FoodNameLocalizer? = FoodNameLocalizer.bundled(
-        for: Locale.preferredLanguages.first ?? "en",
-        segmentsResource: "yoga_name_segments.en",
-        namesPrefix: "yoga_names"
-    )
+    private static let namesResource = LanguageResource<FoodNameLocalizer?> { language in
+        FoodNameLocalizer.bundled(
+            for: language,
+            segmentsResource: "yoga_name_segments.en",
+            namesPrefix: "yoga_names"
+        )
+    }
+
+    static var names: FoodNameLocalizer? {
+        namesResource.value
+    }
 
     static func levelLabels(_ level: Int?) -> [String] {
         switch level {

@@ -37,6 +37,7 @@ public final class Mineral: Identifiable, Hashable, SelectableItem {
     }
 
     // MARK: - SelectableItem Conformance
+    public var displayName: String { NSLocalizedString(name, comment: "Nutrient name") }
     public var iconName: String? { nil }
     public var iconText: String? { self.symbol }
 }

@@ -188,9 +188,14 @@ struct SearchGrammar: Sendable {
 
     /// The grammar of the user's language, or nil for English, for a language
     /// without a file, or when the app runs in a language it has none for.
-    nonisolated(unsafe) static var active: SearchGrammar? = bundled(
-        for: Locale.preferredLanguages.first ?? "en"
-    )
+    private static let activeResource = LanguageResource<SearchGrammar?> { language in
+        bundled(for: language)
+    }
+
+    static var active: SearchGrammar? {
+        get { activeResource.value }
+        set { activeResource.value = newValue }
+    }
 
     static func bundled(for languageIdentifier: String, in bundle: Bundle = .main) -> SearchGrammar? {
         for language in FoodNameLocalizer.candidates(for: languageIdentifier) where language != "en" {

@@ -970,11 +970,11 @@ public final class USDAWeeklyMealPlanner: Sendable {
     private let container: ModelContainer
 
     @MainActor
-    private static var prewarmedIntentSession: LanguageModelSession?
+    private static var prewarmedIntentSession: GenerationModelSession?
 
     @MainActor
-    private static func makeIntentSession() -> LanguageModelSession {
-        LanguageModelSession(instructions: Instructions {
+    private static func makeIntentSession() -> GenerationModelSession {
+        GenerationModelSession(instructions: Instructions {
             """
             Extract the user's meal-planning intent into the supplied schema.
             Copy food mentions in the user's own words. Do not suggest foods,
@@ -998,7 +998,7 @@ public final class USDAWeeklyMealPlanner: Sendable {
     }
 
     @MainActor
-    private static func takeIntentSession() -> LanguageModelSession {
+    private static func takeIntentSession() -> GenerationModelSession {
         let session = prewarmedIntentSession ?? makeIntentSession()
         prewarmedIntentSession = nil
         return session
@@ -1154,7 +1154,7 @@ public final class USDAWeeklyMealPlanner: Sendable {
 
         let outcome = await MealPlanIntentCoordinator.parse(
             prompts: prompts,
-            modelAvailable: modelAvailable,
+            modelAvailable: modelAvailable || GenerationSource.current == .openAI,
             modelResponse: { combined in
                 let session = Self.takeIntentSession()
                 if PlannerTelemetry.isEnabled {
@@ -1289,7 +1289,7 @@ public final class USDAWeeklyMealPlanner: Sendable {
                 - Return at most 16 units.
                 """
             }
-            let session = LanguageModelSession(instructions: instructions)
+            let session = GenerationModelSession(instructions: instructions)
             if PlannerTelemetry.isEnabled {
                 await PlannerTelemetry.shared.noteSession(site: "aiSplitSinglePrompt")
             }
@@ -1367,7 +1367,7 @@ public final class USDAWeeklyMealPlanner: Sendable {
         
         guard !prompts.isEmpty else { return (included: [], excluded: []) }
         
-        let session = LanguageModelSession(instructions: Instructions {
+        let session = GenerationModelSession(instructions: Instructions {
             """
             You extract and categorize food names from user prompts.
             - From the user's prompts, create two lists:
@@ -1483,7 +1483,7 @@ public final class USDAWeeklyMealPlanner: Sendable {
             """
         }
         
-        let session = LanguageModelSession(instructions: instructions)
+        let session = GenerationModelSession(instructions: instructions)
         if PlannerTelemetry.isEnabled {
             await PlannerTelemetry.shared.noteSession(site: "aiFixAtomsAndFoods")
         }
@@ -1894,7 +1894,7 @@ public final class USDAWeeklyMealPlanner: Sendable {
         var interpreted = InterpretedPrompts()
         
         for prompt in prompts {
-            let session = LanguageModelSession(instructions: Instructions {
+            let session = GenerationModelSession(instructions: Instructions {
                 """
                            CRITICAL RULES
                            1) Choose exactly ONE category that best fits the prompt.
@@ -3048,7 +3048,7 @@ public final class USDAWeeklyMealPlanner: Sendable {
         context: String,
         onLog: (@Sendable (String) -> Void)?
     ) async -> [String] {
-        let session = LanguageModelSession(instructions: Instructions {
+        let session = GenerationModelSession(instructions: Instructions {
             """
             You are a creative culinary assistant. Your task is to generate distinct, realistic variations of a given base food.
             RULES:
@@ -3189,7 +3189,7 @@ public final class USDAWeeklyMealPlanner: Sendable {
             """
         }
         
-        let session = LanguageModelSession(instructions: instructions)
+        let session = GenerationModelSession(instructions: instructions)
         if PlannerTelemetry.isEnabled {
             await PlannerTelemetry.shared.noteSession(site: "aiGenerateVariants")
         }
@@ -3389,7 +3389,7 @@ extension USDAWeeklyMealPlanner {
             
             let uniqueNames = Array(Set(names)).sorted()
             
-            let session = LanguageModelSession(instructions: Instructions {
+            let session = GenerationModelSession(instructions: Instructions {
                 """
                 You are a nutritional data assistant. Assign a portion-control rule to each food item.
                 

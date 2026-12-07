@@ -77,9 +77,14 @@ struct FoodNameLocalizer: Sendable {
 
     /// The names of the user's language, or nil for English and for a
     /// language the bundle has no names for.
-    nonisolated(unsafe) static var active: FoodNameLocalizer? = bundled(
-        for: Locale.preferredLanguages.first ?? "en"
-    )
+    private static let activeResource = LanguageResource<FoodNameLocalizer?> { language in
+        bundled(for: language)
+    }
+
+    static var active: FoodNameLocalizer? {
+        get { activeResource.value }
+        set { activeResource.value = newValue }
+    }
 
     /// The food names by default; another catalogue with the same file format
     /// (the yoga names) passes its own resource names.

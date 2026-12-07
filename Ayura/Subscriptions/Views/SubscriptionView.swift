@@ -53,9 +53,12 @@ struct SubscriptionView: View {
                     switch selectedCategory {
                     case .base:
                         ScrollView(showsIndicators: false) {
-                            BaseSubscriptionView()
-                                .padding(.horizontal)
-                                .padding(.top, 10)
+                            VStack(spacing: 20) {
+                                BaseSubscriptionView()
+                                AssistantCreditsPurchasesSection()
+                            }
+                            .padding(.horizontal)
+                            .padding(.top, 10)
 
                             Spacer(minLength: 150)
                         }

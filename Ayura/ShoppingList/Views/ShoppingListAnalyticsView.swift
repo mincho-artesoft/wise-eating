@@ -230,6 +230,7 @@ struct ShoppingListAnalyticsView: View {
 
     private var navigationTitle: String {
         let formatter = DateFormatter()
+        formatter.locale = AppLanguage.formattingLocale
         switch selectedMode {
         case .weekly:
             formatter.dateFormat = "MMMM yyyy"
@@ -261,7 +262,7 @@ struct ShoppingListAnalyticsView: View {
     private var spendingChart: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(selectedMode == .weekly ? "Weekly Spending" : "Monthly Spending")
+                Text(selectedMode == .weekly ? LocalizedStringKey("Weekly Spending") : LocalizedStringKey("Monthly Spending"))
                     .font(.headline)
                     .foregroundStyle(effectManager.currentGlobalAccentColor)
                 Spacer()
@@ -324,6 +325,7 @@ struct ShoppingListAnalyticsView: View {
     
     private func bubbleDateTitle(for p: SpendingDataPoint) -> String {
         let formatter = DateFormatter()
+        formatter.locale = AppLanguage.formattingLocale
         switch selectedMode {
         case .weekly:
             formatter.dateFormat = "MMM d"
@@ -447,11 +449,13 @@ struct ShoppingListAnalyticsView: View {
             let xPos = origin.x + CGFloat(index) * totalBarAndSpacingWidth
             let labelText: String
             let labelFormatter = DateFormatter()
+            labelFormatter.locale = AppLanguage.formattingLocale
 
             switch selectedMode {
             case .weekly:
                 guard let weekInterval = calendar.dateInterval(of: .weekOfYear, for: slotDate) else { continue }
                 let formatter = DateFormatter()
+                formatter.locale = AppLanguage.formattingLocale
                 formatter.dateFormat = "MMM d"
                 
                 let startText = Text(formatter.string(from: weekInterval.start)).font(.system(size: 10)).foregroundColor(accent.opacity(0.8))

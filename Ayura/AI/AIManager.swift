@@ -73,13 +73,50 @@ final class AIManager: ObservableObject {
     // END OF CHANGE
 
     
-    // ... (всички start... методи остават непроменени, тъй като те викат launchGenerationTask) ...
-    
+    private func enqueue(
+        for profile: Profile?, input: AIGenerationJob.InputParameters,
+        jobType: AIGenerationJob.JobType
+    ) -> AIGenerationJob? {
+        guard let modelContainer, let profile, !profile.isDeleted else { return nil }
+        var input = input
+        input.source = GenerationSource.current
+        do {
+            guard let job = try Self.persistJob(
+                profileID: profile.id, input: input, jobType: jobType, in: modelContainer
+            ) else { return nil }
+            Task {
+                await fetchJobs()
+                await scheduleNextIfIdle()
+            }
+            return job
+        } catch {
+            print("AIManager: Could not save generation job: \(error)")
+            return nil
+        }
+    }
+
+    static func persistJob(
+        profileID: UUID, input: AIGenerationJob.InputParameters,
+        jobType: AIGenerationJob.JobType, in container: ModelContainer
+    ) throws -> AIGenerationJob? {
+        let writer = try CombinedStoreFactory.makeUserWriteContext(from: container)
+        guard let profile = try CatalogReferenceResolver.userProfile(id: profileID, context: writer)
+        else { return nil }
+
+        let job = AIGenerationJob(profile: profile, inputParams: input, jobType: jobType)
+        writer.insert(job)
+        try writer.save()
+
+        let jobID = job.id
+        return try container.mainContext.fetch(
+            FetchDescriptor<AIGenerationJob>(predicate: #Predicate { $0.id == jobID })
+        ).first
+    }
+
     // START OF CHANGE: startPlanGeneration
     @discardableResult
     func startPlanGeneration(for profile: Profile, days: Int, meals: [String]?, jobType: AIGenerationJob.JobType) -> AIGenerationJob? {
-        guard let context = modelContainer?.mainContext else { return nil }
-
+        guard days > 0 else { return nil }
         let mealNames = meals ?? profile.meals.map { $0.name }
         let mealsToFill = (1...days).reduce(into: [Int: [String]]()) { dict, dayIndex in
             dict[dayIndex] = mealNames
@@ -91,16 +128,7 @@ final class AIManager: ObservableObject {
             preCreatedItemID: nil
         )
 
-        let newJob = AIGenerationJob(profile: profile, inputParams: input, jobType: jobType)
-        context.insert(newJob)
-        try? context.save()
-
-        Task {
-            await fetchJobs()
-            await scheduleNextIfIdle() // ⬅️ вместо launchGenerationTask(for:)
-        }
-
-        return newJob
+        return enqueue(for: profile, input: input, jobType: jobType)
     }
     // END OF CHANGE
 
@@ -116,8 +144,6 @@ final class AIManager: ObservableObject {
         mealTimings: [String: Date]? = nil,
         jobType: AIGenerationJob.JobType
     ) -> AIGenerationJob? {
-        guard let context = modelContainer?.mainContext else { return nil }
-
         let input = AIGenerationJob.InputParameters(
             startDate: Date(),
             numberOfDays: daysAndMeals.keys.count,
@@ -130,16 +156,7 @@ final class AIManager: ObservableObject {
             preCreatedItemID: nil
         )
 
-        let newJob = AIGenerationJob(profile: profile, inputParams: input, jobType: jobType)
-        context.insert(newJob)
-        try? context.save()
-
-        Task {
-            await fetchJobs()
-            await scheduleNextIfIdle()
-        }
-
-        return newJob
+        return enqueue(for: profile, input: input, jobType: jobType)
     }
 
     // 2) startFoodDetailGeneration
@@ -149,8 +166,6 @@ final class AIManager: ObservableObject {
         foodName: String,
         jobType: AIGenerationJob.JobType
     ) -> AIGenerationJob? {
-        guard let context = modelContainer?.mainContext else { return nil }
-
         let input = AIGenerationJob.InputParameters(
             startDate: nil,
             numberOfDays: nil,
@@ -163,16 +178,7 @@ final class AIManager: ObservableObject {
             preCreatedItemID: nil
         )
 
-        let newJob = AIGenerationJob(profile: profile!, inputParams: input, jobType: jobType)
-        context.insert(newJob)
-        try? context.save()
-
-        Task {
-            await fetchJobs()
-            await scheduleNextIfIdle()
-        }
-
-        return newJob
+        return enqueue(for: profile, input: input, jobType: jobType)
     }
 
     // 4) startRecipeGeneration
@@ -182,8 +188,6 @@ final class AIManager: ObservableObject {
         recipeName: String,
         jobType: AIGenerationJob.JobType
     ) -> AIGenerationJob? {
-        guard let context = modelContainer?.mainContext else { return nil }
-
         let input = AIGenerationJob.InputParameters(
             startDate: nil,
             numberOfDays: nil,
@@ -196,16 +200,7 @@ final class AIManager: ObservableObject {
             preCreatedItemID: nil
         )
 
-        let newJob = AIGenerationJob(profile: profile!, inputParams: input, jobType: jobType)
-        context.insert(newJob)
-        try? context.save()
-
-        Task {
-            await fetchJobs()
-            await scheduleNextIfIdle()
-        }
-
-        return newJob
+        return enqueue(for: profile, input: input, jobType: jobType)
     }
 
     // 5) startEmptyFoodGeneration
@@ -214,8 +209,6 @@ final class AIManager: ObservableObject {
         for profile: Profile?,
         foodItem: FoodItem
     ) -> AIGenerationJob? {
-        guard let context = modelContainer?.mainContext else { return nil }
-
         let foodName = foodItem.name
         let input = AIGenerationJob.InputParameters(
             startDate: nil,
@@ -229,16 +222,7 @@ final class AIManager: ObservableObject {
             preCreatedItemID: foodItem.id
         )
 
-        let newJob = AIGenerationJob(profile: profile!, inputParams: input, jobType: .createFoodWithAI)
-        context.insert(newJob)
-        try? context.save()
-
-        Task {
-            await fetchJobs()
-            await scheduleNextIfIdle()
-        }
-
-        return newJob
+        return enqueue(for: profile, input: input, jobType: .createFoodWithAI)
     }
 
     // 6) startEmptyExerciseGeneration
@@ -247,8 +231,6 @@ final class AIManager: ObservableObject {
         for profile: Profile?,
         exerciseItem: ExerciseItem
     ) -> AIGenerationJob? {
-        guard let context = modelContainer?.mainContext else { return nil }
-
         let exerciseName = exerciseItem.name
         let input = AIGenerationJob.InputParameters(
             startDate: nil,
@@ -262,16 +244,7 @@ final class AIManager: ObservableObject {
             preCreatedItemID: exerciseItem.id
         )
 
-        let newJob = AIGenerationJob(profile: profile!, inputParams: input, jobType: .createExerciseWithAI)
-        context.insert(newJob)
-        try? context.save()
-
-        Task {
-            await fetchJobs()
-            await scheduleNextIfIdle()
-        }
-
-        return newJob
+        return enqueue(for: profile, input: input, jobType: .createExerciseWithAI)
     }
 
     // 7) startExerciseDetailGeneration
@@ -281,8 +254,6 @@ final class AIManager: ObservableObject {
         exerciseName: String,
         jobType: AIGenerationJob.JobType
     ) -> AIGenerationJob? {
-        guard let context = modelContainer?.mainContext else { return nil }
-
         let input = AIGenerationJob.InputParameters(
             startDate: nil,
             numberOfDays: nil,
@@ -295,16 +266,7 @@ final class AIManager: ObservableObject {
             preCreatedItemID: nil
         )
 
-        let newJob = AIGenerationJob(profile: profile!, inputParams: input, jobType: jobType)
-        context.insert(newJob)
-        try? context.save()
-
-        Task {
-            await fetchJobs()
-            await scheduleNextIfIdle()
-        }
-
-        return newJob
+        return enqueue(for: profile, input: input, jobType: jobType)
     }
 
     // 8) startTrainingPlanGeneration
@@ -319,8 +281,6 @@ final class AIManager: ObservableObject {
         existingWorkouts: [Int: [TrainingPlanWorkoutDraft]]?,
         jobType: AIGenerationJob.JobType
     ) -> AIGenerationJob? {
-        guard let context = modelContainer?.mainContext else { return nil }
-
         let input = AIGenerationJob.InputParameters(
             startDate: nil,
             numberOfDays: days,
@@ -338,16 +298,7 @@ final class AIManager: ObservableObject {
             preCreatedItemID: nil
         )
 
-        let newJob = AIGenerationJob(profile: profile, inputParams: input, jobType: jobType)
-        context.insert(newJob)
-        try? context.save()
-
-        Task {
-            await fetchJobs()
-            await scheduleNextIfIdle()
-        }
-
-        return newJob
+        return enqueue(for: profile, input: input, jobType: jobType)
     }
 
     // 9) startWorkoutGeneration
@@ -357,8 +308,6 @@ final class AIManager: ObservableObject {
         prompts: [String],
         jobType: AIGenerationJob.JobType
     ) -> AIGenerationJob? {
-        guard let context = modelContainer?.mainContext else { return nil }
-
         let input = AIGenerationJob.InputParameters(
             startDate: nil,
             numberOfDays: nil,
@@ -371,16 +320,7 @@ final class AIManager: ObservableObject {
             preCreatedItemID: nil
         )
 
-        let newJob = AIGenerationJob(profile: profile!, inputParams: input, jobType: jobType)
-        context.insert(newJob)
-        try? context.save()
-
-        Task {
-            await fetchJobs()
-            await scheduleNextIfIdle()
-        }
-
-        return newJob
+        return enqueue(for: profile, input: input, jobType: jobType)
     }
 
     // 10) startMenuGeneration
@@ -390,8 +330,6 @@ final class AIManager: ObservableObject {
         selectedPrompts: [String]?,
         jobType: AIGenerationJob.JobType
     ) -> AIGenerationJob? {
-        guard let context = modelContainer?.mainContext else { return nil }
-
         let input = AIGenerationJob.InputParameters(
             startDate: nil,
             numberOfDays: nil,
@@ -404,16 +342,7 @@ final class AIManager: ObservableObject {
             preCreatedItemID: nil
         )
 
-        let newJob = AIGenerationJob(profile: profile, inputParams: input, jobType: jobType)
-        context.insert(newJob)
-        try? context.save()
-
-        Task {
-            await fetchJobs()
-            await scheduleNextIfIdle()
-        }
-
-        return newJob
+        return enqueue(for: profile, input: input, jobType: jobType)
     }
     
     
@@ -427,8 +356,10 @@ final class AIManager: ObservableObject {
         guard let container = self.modelContainer else { return }
         let mainContext = container.mainContext
 
+        let source: GenerationSource
         do {
             guard let job = try mainContext.fetch(FetchDescriptor<AIGenerationJob>(predicate: #Predicate { $0.id == jobID })).first else { return }
+            source = job.inputParameters?.source ?? .onDevice
             job.status = .running
             try mainContext.save()
         } catch {
@@ -437,159 +368,161 @@ final class AIManager: ObservableObject {
         }
 
         let backgroundTask = Task.detached(priority: .background) { () -> Result<Data, Error> in
-            do {
-                try Task.checkCancellation()
+            await GenerationSource.runJob(source) {
+                do {
+                    try Task.checkCancellation()
 
-                let bgContext = ModelContext(container)
-                guard let job = try bgContext.fetch(FetchDescriptor<AIGenerationJob>(predicate: #Predicate { $0.id == jobID })).first else {
-                    throw NSError(domain: "AIManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "Job not found on background thread."])
-                }
-
-                try Task.checkCancellation()
-
-                if #available(iOS 26.0, *) {
-                    switch job.jobType {
-                        
-                    case .menuGeneration:
-                        guard let profileID = job.profile?.persistentModelID,
-                              let profile = bgContext.model(for: profileID) as? Profile else {
-                            throw NSError(domain: "AIManager", code: 6, userInfo: [NSLocalizedDescriptionKey: "Profile not found for menu generation job."])
-                        }
-                        
-                        let generator = await AIMenuGenerator(container: container)
-                        let dto = try await generator.generateMenuDetails(
-                            jobID: job.persistentModelID,
-                            for: profile,
-                            prompts: job.inputParameters?.selectedPrompts,
-                            onLog: { log in print("[AI BG Menu] \(log)") }
-                        )
-                        return .success(try JSONEncoder().encode(dto))
-                    case .foodItemDetail:
-                        guard let foodName = job.inputParameters?.foodNameToGenerate else {
-                            throw NSError(domain: "AIManager", code: 4,
-                                          userInfo: [NSLocalizedDescriptionKey: "Food name to generate not found in job parameters."])
-                        }
-                        let data = try await self.generateFoodDetailDataOnMain(container: container, foodName: foodName)
-                        return .success(data)
-                        
-                    case .recipeGeneration:
-                        guard let recipeName = job.inputParameters?.foodNameToGenerate else {
-                            throw NSError(domain: "AIManager", code: 5, userInfo: [NSLocalizedDescriptionKey: "Recipe name to generate not found."])
-                        }
-                        let generator = await AIRecipeGenerator(container: container)
-                        let dto = try await generator.generateAndResolveRecipeDTO(
-                            for: recipeName,
-                            jobID: job.persistentModelID, // Pass the job ID here
-                            onLog: { log in print("[AI BG Recipe] \(log)") }
-                        )
-                        return .success(try JSONEncoder().encode(dto))
-                        
-                    case .exerciseDetail:
-                        guard let exerciseName = job.inputParameters?.foodNameToGenerate else {
-                            throw NSError(domain: "AIManager", code: 7, userInfo: [NSLocalizedDescriptionKey: "Exercise name not found in job parameters."])
-                        }
-                        let data = try await self.generateExerciseDetailDataOnMain(container: container, exerciseName: exerciseName)
-                        return .success(data)
-
-                    case .trainingPlan, .trainingViewDailyPlan, .dailyTreiningPlan:
-                        guard
-                            let profileID = job.profile?.persistentModelID,
-                            let params = job.inputParameters,
-                            let workoutsToFill = params.workoutsToFill, !workoutsToFill.isEmpty
-                        else {
-                            throw NSError(domain: "AIManager", code: 9, userInfo: [NSLocalizedDescriptionKey: "Invalid parameters for training plan generation."])
-                        }
-                        
-                        let generator = await AITrainingPlanGenerator(container: container)
-                        
-                        let generatedDraft = try await generator.fillPlanDetails(
-                            jobID: job.persistentModelID,
-                            profileID: profileID,
-                            prompts: params.selectedPrompts ?? [],
-                            workoutsToFill: workoutsToFill,
-                            existingWorkouts: params.existingWorkouts,
-                            plannedTimes: params.trainingTimes ?? [:],
-                            plannedWorkoutTimes: params.plannedWorkoutTimes ?? [:],
-                            onLog: { log in print("[AI BG TrainingPlan] \(log)") }
-                        )
-                        
-                        return .success(try JSONEncoder().encode(generatedDraft))
-                        
-                    case .workoutGeneration:
-                        guard let prompts = job.inputParameters?.selectedPrompts,
-                              let profile = job.profile else {
-                            throw NSError(domain: "AIManager", code: 10, userInfo: [NSLocalizedDescriptionKey: "Missing parameters for workout generation."])
-                        }
-                        
-                        let generator = await AIWorkoutGenerator(container: container)
-                        let dto = try await generator.generateWorkout(
-                            jobID: job.persistentModelID,
-                            profile: profile,
-                            prompts: prompts,
-                            onLog: { log in print("[AI BG Workout] \(log)") }
-                        )
-                        return .success(try JSONEncoder().encode(dto))
-                        
-                    case .mealPlan, .dailyMealPlan, .nutritionsDetailDailyMealPlan:
-                        guard let profileID = profileID,
-                              (bgContext.model(for: profileID) as? Profile) != nil,
-                              let params = job.inputParameters,
-                              let mealsToFill = params.mealsToFill, !mealsToFill.isEmpty else {
-                            throw NSError(domain: "AIManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "Invalid parameters for meal planning."])
-                        }
-                        
-                        let planner = USDAWeeklyMealPlanner(container: container)
-                        let generatedPreview = try await planner.fillPlanDetails(
-                            jobID: job.persistentModelID,
-                            profileID: profileID,
-                            daysAndMeals: mealsToFill,
-                            prompts: params.selectedPrompts,
-                            mealTimings: params.mealTimings,
-                            onLog: { print("[AI BG MealPlan] \($0)") }
-                        )
-                        
-                        var finalDayMealMap: [Int: [MealPlanPreviewMeal]] = params.existingMeals ?? [:]
-                        for generatedDay in generatedPreview.days {
-                            finalDayMealMap[generatedDay.dayIndex, default: []].append(contentsOf: generatedDay.meals)
-                        }
-                        let mergedDays = finalDayMealMap.keys.sorted().map { dayIndex -> MealPlanPreviewDay in
-                            let sortedMeals = finalDayMealMap[dayIndex]!.sorted { $0.name < $1.name }
-                            return MealPlanPreviewDay(dayIndex: dayIndex, meals: sortedMeals)
-                        }
-                        let finalPreview = MealPlanPreview(
-                            startDate: generatedPreview.startDate,
-                            prompt: generatedPreview.prompt,
-                            days: mergedDays,
-                            minAgeMonths: generatedPreview.minAgeMonths,
-                            interpretationCaveat: generatedPreview.interpretationCaveat
-                        )
-                        return .success(try JSONEncoder().encode(finalPreview))
-                        
-                    case .createFoodWithAI:
-                        guard let foodName = job.inputParameters?.foodNameToGenerate,
-                              let itemID = job.inputParameters?.preCreatedItemID
-                        else {
-                            throw NSError(domain: "AIManager", code: 11, userInfo: [NSLocalizedDescriptionKey: "Missing food name or pre-created item ID for createFoodWithAI job."])
-                        }
-                        
-                        let data = try await self.createFoodWithAIDataOnMain(container: container, foodName: foodName, itemID: itemID)
-                        return .success(data)
-                        
-                    case .createExerciseWithAI:
-                        guard let exerciseName = job.inputParameters?.foodNameToGenerate,
-                              let itemID = job.inputParameters?.preCreatedItemID
-                        else {
-                            throw NSError(domain: "AIManager", code: 13, userInfo: [NSLocalizedDescriptionKey: "Missing exercise name or pre-created item ID for createExerciseWithAI job."])
-                        }
-                        
-                        let data = try await self.createExerciseWithAIDataOnMain(container: container, exerciseName: exerciseName, itemID: itemID)
-                        return .success(data)
+                    let bgContext = ModelContext(container)
+                    guard let job = try bgContext.fetch(FetchDescriptor<AIGenerationJob>(predicate: #Predicate { $0.id == jobID })).first else {
+                        throw NSError(domain: "AIManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "Job not found on background thread."])
                     }
-                } else {
-                    throw NSError(domain: "AIManager", code: 2, userInfo: [NSLocalizedDescriptionKey: "AI generation requires iOS 26.0 or newer."])
+
+                    try Task.checkCancellation()
+
+                    if #available(iOS 26.0, *) {
+                        switch job.jobType {
+
+                        case .menuGeneration:
+                            guard let profileID = job.profile?.persistentModelID,
+                                  let profile = bgContext.model(for: profileID) as? Profile else {
+                                throw NSError(domain: "AIManager", code: 6, userInfo: [NSLocalizedDescriptionKey: "Profile not found for menu generation job."])
+                            }
+
+                            let generator = await AIMenuGenerator(container: container)
+                            let dto = try await generator.generateMenuDetails(
+                                jobID: job.persistentModelID,
+                                for: profile,
+                                prompts: job.inputParameters?.selectedPrompts,
+                                onLog: { log in print("[AI BG Menu] \(log)") }
+                            )
+                            return .success(try JSONEncoder().encode(dto))
+                        case .foodItemDetail:
+                            guard let foodName = job.inputParameters?.foodNameToGenerate else {
+                                throw NSError(domain: "AIManager", code: 4,
+                                              userInfo: [NSLocalizedDescriptionKey: "Food name to generate not found in job parameters."])
+                            }
+                            let data = try await self.generateFoodDetailDataOnMain(container: container, foodName: foodName)
+                            return .success(data)
+
+                        case .recipeGeneration:
+                            guard let recipeName = job.inputParameters?.foodNameToGenerate else {
+                                throw NSError(domain: "AIManager", code: 5, userInfo: [NSLocalizedDescriptionKey: "Recipe name to generate not found."])
+                            }
+                            let generator = await AIRecipeGenerator(container: container)
+                            let dto = try await generator.generateAndResolveRecipeDTO(
+                                for: recipeName,
+                                jobID: job.persistentModelID, // Pass the job ID here
+                                onLog: { log in print("[AI BG Recipe] \(log)") }
+                            )
+                            return .success(try JSONEncoder().encode(dto))
+
+                        case .exerciseDetail:
+                            guard let exerciseName = job.inputParameters?.foodNameToGenerate else {
+                                throw NSError(domain: "AIManager", code: 7, userInfo: [NSLocalizedDescriptionKey: "Exercise name not found in job parameters."])
+                            }
+                            let data = try await self.generateExerciseDetailDataOnMain(container: container, exerciseName: exerciseName)
+                            return .success(data)
+
+                        case .trainingPlan, .trainingViewDailyPlan, .dailyTreiningPlan:
+                            guard
+                                let profileID = job.profile?.persistentModelID,
+                                let params = job.inputParameters,
+                                let workoutsToFill = params.workoutsToFill, !workoutsToFill.isEmpty
+                            else {
+                                throw NSError(domain: "AIManager", code: 9, userInfo: [NSLocalizedDescriptionKey: "Invalid parameters for training plan generation."])
+                            }
+
+                            let generator = await AITrainingPlanGenerator(container: container)
+
+                            let generatedDraft = try await generator.fillPlanDetails(
+                                jobID: job.persistentModelID,
+                                profileID: profileID,
+                                prompts: params.selectedPrompts ?? [],
+                                workoutsToFill: workoutsToFill,
+                                existingWorkouts: params.existingWorkouts,
+                                plannedTimes: params.trainingTimes ?? [:],
+                                plannedWorkoutTimes: params.plannedWorkoutTimes ?? [:],
+                                onLog: { log in print("[AI BG TrainingPlan] \(log)") }
+                            )
+
+                            return .success(try JSONEncoder().encode(generatedDraft))
+
+                        case .workoutGeneration:
+                            guard let prompts = job.inputParameters?.selectedPrompts,
+                                  let profile = job.profile else {
+                                throw NSError(domain: "AIManager", code: 10, userInfo: [NSLocalizedDescriptionKey: "Missing parameters for workout generation."])
+                            }
+
+                            let generator = await AIWorkoutGenerator(container: container)
+                            let dto = try await generator.generateWorkout(
+                                jobID: job.persistentModelID,
+                                profile: profile,
+                                prompts: prompts,
+                                onLog: { log in print("[AI BG Workout] \(log)") }
+                            )
+                            return .success(try JSONEncoder().encode(dto))
+
+                        case .mealPlan, .dailyMealPlan, .nutritionsDetailDailyMealPlan:
+                            guard let profileID = profileID,
+                                  (bgContext.model(for: profileID) as? Profile) != nil,
+                                  let params = job.inputParameters,
+                                  let mealsToFill = params.mealsToFill, !mealsToFill.isEmpty else {
+                                throw NSError(domain: "AIManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "Invalid parameters for meal planning."])
+                            }
+
+                            let planner = USDAWeeklyMealPlanner(container: container)
+                            let generatedPreview = try await planner.fillPlanDetails(
+                                jobID: job.persistentModelID,
+                                profileID: profileID,
+                                daysAndMeals: mealsToFill,
+                                prompts: params.selectedPrompts,
+                                mealTimings: params.mealTimings,
+                                onLog: { print("[AI BG MealPlan] \($0)") }
+                            )
+
+                            var finalDayMealMap: [Int: [MealPlanPreviewMeal]] = params.existingMeals ?? [:]
+                            for generatedDay in generatedPreview.days {
+                                finalDayMealMap[generatedDay.dayIndex, default: []].append(contentsOf: generatedDay.meals)
+                            }
+                            let mergedDays = finalDayMealMap.keys.sorted().map { dayIndex -> MealPlanPreviewDay in
+                                let sortedMeals = finalDayMealMap[dayIndex]!.sorted { $0.name < $1.name }
+                                return MealPlanPreviewDay(dayIndex: dayIndex, meals: sortedMeals)
+                            }
+                            let finalPreview = MealPlanPreview(
+                                startDate: generatedPreview.startDate,
+                                prompt: generatedPreview.prompt,
+                                days: mergedDays,
+                                minAgeMonths: generatedPreview.minAgeMonths,
+                                interpretationCaveat: generatedPreview.interpretationCaveat
+                            )
+                            return .success(try JSONEncoder().encode(finalPreview))
+
+                        case .createFoodWithAI:
+                            guard let foodName = job.inputParameters?.foodNameToGenerate,
+                                  let itemID = job.inputParameters?.preCreatedItemID
+                            else {
+                                throw NSError(domain: "AIManager", code: 11, userInfo: [NSLocalizedDescriptionKey: "Missing food name or pre-created item ID for createFoodWithAI job."])
+                            }
+
+                            let data = try await self.createFoodWithAIDataOnMain(container: container, foodName: foodName, itemID: itemID)
+                            return .success(data)
+
+                        case .createExerciseWithAI:
+                            guard let exerciseName = job.inputParameters?.foodNameToGenerate,
+                                  let itemID = job.inputParameters?.preCreatedItemID
+                            else {
+                                throw NSError(domain: "AIManager", code: 13, userInfo: [NSLocalizedDescriptionKey: "Missing exercise name or pre-created item ID for createExerciseWithAI job."])
+                            }
+
+                            let data = try await self.createExerciseWithAIDataOnMain(container: container, exerciseName: exerciseName, itemID: itemID)
+                            return .success(data)
+                        }
+                    } else {
+                        throw NSError(domain: "AIManager", code: 2, userInfo: [NSLocalizedDescriptionKey: "AI generation requires iOS 26.0 or newer."])
+                    }
+                } catch {
+                    return .failure(error)
                 }
-            } catch {
-                return .failure(error)
             }
         }
 
@@ -1096,6 +1029,7 @@ final class AIManager: ObservableObject {
             throw NSError(domain: "AIManager", code: 12, userInfo: [NSLocalizedDescriptionKey: "Could not find pre-created FoodItem with ID \(itemID)."])
         }
         
+        if let error = GenerationSource.onlineFailure?.withLock({ $0 }) { throw error }
         await foodToUpdate.update(from: dto)
         // Persist the food graph before touching the shared Ayurveda entity.
         // This prevents a failed cross-store Ayurveda lookup from rolling the
@@ -1130,6 +1064,7 @@ final class AIManager: ObservableObject {
             throw NSError(domain: "AIManager", code: 14, userInfo: [NSLocalizedDescriptionKey: "Could not find pre-created ExerciseItem with ID \(itemID)."])
         }
         
+        if let error = GenerationSource.onlineFailure?.withLock({ $0 }) { throw error }
         await exerciseToUpdate.update(from: dto)
         try context.save()
         

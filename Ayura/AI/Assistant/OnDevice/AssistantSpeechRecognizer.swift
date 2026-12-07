@@ -37,7 +37,7 @@ final class AssistantSpeechRecognizer: ObservableObject {
 
     /// The language the app's interface is shown in.
     static var appLocale: Locale {
-        let id = Bundle.main.preferredLocalizations.first ?? Locale.current.identifier
+        let id = AppLanguage.current
         return Locale(identifier: id)
     }
 

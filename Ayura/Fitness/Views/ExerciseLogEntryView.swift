@@ -57,7 +57,7 @@ struct ExerciseLogEntryView: View {
                 )
                 
                 VStack(alignment: .leading) {
-                    Text(exercise.name)
+                    Text(exercise.displayName)
                         .font(.headline)
                         .foregroundStyle(effectManager.currentGlobalAccentColor)
                     

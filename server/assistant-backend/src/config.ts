@@ -91,12 +91,6 @@ export const config = {
   get appleEnvironment() {
     return process.env.APPLE_ENVIRONMENT?.trim() || 'Sandbox';
   },
-  get appAttestRequired() {
-    return flag('APP_ATTEST_REQUIRED', config.isProduction);
-  },
-  get appAttestAllowDevelopment() {
-    return flag('APP_ATTEST_ALLOW_DEVELOPMENT', !config.isProduction);
-  },
   get deviceCheckRequired() {
     return flag('DEVICECHECK_REQUIRED', config.isProduction);
   },
@@ -122,9 +116,6 @@ export const config = {
       .split(',')
       .map((p) => p.trim())
       .filter(Boolean);
-  },
-  get appAttestRootPath() {
-    return process.env.APP_ATTEST_ROOT_PATH?.trim() || 'certs/Apple_App_Attestation_Root_CA.pem';
   },
 };
 
@@ -153,17 +144,31 @@ export function priceFor(model: string): ModelPrice {
   return price ?? PRICES['gpt-realtime-2.1'];
 }
 
+export interface CreditProduct {
+  kind: 'pack' | 'subscription';
+  /** Credits granted per installment (or upfront when installments is 1 / omitted). */
+  credits: number;
+  /** Number of monthly installments (1 for packs & monthly subs, 12 for yearly subs). */
+  installments?: number;
+}
+
 /**
- * Credit products, prepared for App Store Connect (not created there).
+ * Credit products for App Store Connect.
  * Credits per pack and per subscription period are owner decisions.
+ * Yearly subscriptions drip their credits monthly (12 installments) rather than all at once.
  */
-export const PRODUCTS: Readonly<Record<string, { kind: 'pack' | 'subscription'; credits: number }>> = {
-  // Consumable credit packs (to be created in App Store Connect).
+export const PRODUCTS: Readonly<Record<string, CreditProduct>> = {
+  // Consumable credit packs.
   'ayurveda.asana.yoga.credits.small': { kind: 'pack', credits: Number(process.env.CREDITS_PACK_SMALL ?? 300) },
   'ayurveda.asana.yoga.credits.large': { kind: 'pack', credits: Number(process.env.CREDITS_PACK_LARGE ?? 1500) },
-  // The existing Premium plans, which would include credits each period.
+  // Monthly subscription plans.
+  'ayurveda.asana.yoga.noads': { kind: 'subscription', credits: Number(process.env.CREDITS_SUB_NOADS_MONTHLY ?? 100) },
+  'ayurveda.asana.yoga.advanced': { kind: 'subscription', credits: Number(process.env.CREDITS_SUB_ADVANCED_MONTHLY ?? 250) },
   'ayurveda.asana.yoga.premium': { kind: 'subscription', credits: Number(process.env.CREDITS_SUB_MONTHLY ?? 500) },
-  'ayurveda.asana.yoga.premium.yearly': { kind: 'subscription', credits: Number(process.env.CREDITS_SUB_YEARLY ?? 6000) },
+  // Yearly subscription plans: granted month-by-month (12 monthly installments).
+  'ayurveda.asana.yoga.noads.yearly': { kind: 'subscription', credits: Number(process.env.CREDITS_SUB_NOADS_MONTHLY ?? 100), installments: 12 },
+  'ayurveda.asana.yoga.advanced.yearly': { kind: 'subscription', credits: Number(process.env.CREDITS_SUB_ADVANCED_MONTHLY ?? 250), installments: 12 },
+  'ayurveda.asana.yoga.premium.yearly': { kind: 'subscription', credits: Number(process.env.CREDITS_SUB_MONTHLY ?? 500), installments: 12 },
 };
 
 export const MILLI = 1000n;

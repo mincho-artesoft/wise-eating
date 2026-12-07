@@ -75,13 +75,7 @@ final class AssistantBackendClient: ObservableObject {
     }
 
     private func register() async throws {
-        var body: [String: Any] = ["installId": AssistantDeviceIdentity.installID]
-        let challenge = try await self.challenge()
-        if let attested = await AssistantDeviceIdentity.attest(challenge: challenge) {
-            body["keyId"] = attested.keyID
-            body["attestation"] = attested.attestation
-            body["challenge"] = challenge
-        }
+        let body = ["installId": AssistantDeviceIdentity.installID]
         let response: RegisterResponse = try await send("devices/register", body: body, authorized: false)
         token = response.token
         AssistantDeviceIdentity.deviceToken = response.token
@@ -93,13 +87,6 @@ final class AssistantBackendClient: ObservableObject {
     /// The UUID StoreKit purchases carry, so the server credits this install.
     var appAccountToken: UUID? {
         UserDefaults.standard.string(forKey: "assistant.appAccountToken").flatMap(UUID.init(uuidString:))
-    }
-
-    private struct ChallengeResponse: Decodable { var challenge: String }
-
-    private func challenge() async throws -> String {
-        let r: ChallengeResponse = try await send("devices/challenge", body: [:], authorized: false)
-        return r.challenge
     }
 
     private struct WalletResponse: Decodable { var wallet: Wallet; var onboardingGrant: GrantState? }
@@ -115,16 +102,11 @@ final class AssistantBackendClient: ObservableObject {
 
     private struct GrantResponse: Decodable { var granted: Int; var wallet: Wallet }
 
-    /// The one-time welcome credits; proves the device with DeviceCheck and App Attest.
+    /// The one-time welcome credits; proves the device with DeviceCheck.
     func claimOnboardingGrant() async throws -> Int {
         try await ensureRegistered()
         var body: [String: Any] = [:]
         if let dc = await AssistantDeviceIdentity.deviceCheckToken() { body["deviceCheckToken"] = dc }
-        let challenge = try await self.challenge()
-        if let assertion = await AssistantDeviceIdentity.assertion(challenge: challenge) {
-            body["assertion"] = assertion
-            body["challenge"] = challenge
-        }
         let r: GrantResponse = try await send("grants/onboarding", body: body)
         wallet = r.wallet
         grantState = .used
@@ -184,6 +166,33 @@ final class AssistantBackendClient: ObservableObject {
             output: object["output"] as? [[String: Any]] ?? [],
             text: object["text"] as? String ?? "",
             wallet: wallet)
+    }
+
+    // A food or training plan can fan out into many parallel model requests.
+    // Space their starts to stay within the reasoning endpoint's 30/minute limit.
+    private var nextGenerationRequest = ContinuousClock.now
+
+    func generate(instructions: String, prompt: String, schema: String,
+                  previousPrompt: String?, previousResponse: String?) async throws -> String {
+        let start = max(ContinuousClock.now, nextGenerationRequest)
+        nextGenerationRequest = start.advanced(by: .milliseconds(2100))
+        try await ContinuousClock().sleep(until: start)
+        try Task.checkCancellation()
+        if let error = GenerationSource.onlineFailure?.withLock({ $0 }) { throw error }
+
+        var input: [[String: Any]] = []
+        if let previousPrompt, let previousResponse {
+            input.append(["role": "user", "content": previousPrompt])
+            input.append(["role": "assistant", "content": previousResponse])
+        }
+        let request = """
+        Task: \(instructions)
+        Output schema: \(schema)
+        Request: \(prompt)
+        """
+        input.append(["role": "user", "content": request])
+        let response = try await reasoning(purpose: "generation", input: input)
+        return response.text
     }
 
     // MARK: App Store

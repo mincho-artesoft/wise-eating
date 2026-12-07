@@ -79,7 +79,7 @@ struct MacrosDetailRingView: View {
                 }
                 
                 // 2. Секция със скролиращия се списък с храни
-                Text(selectedMacro == nil ? "All Consumed Foods" : "Foods by Selected Macronutrient")
+                Text(selectedMacro == nil ? LocalizedStringKey("All Consumed Foods") : LocalizedStringKey("Foods by Selected Macronutrient"))
                     .font(.headline)
                     .foregroundStyle(effectManager.currentGlobalAccentColor)
                     .frame(maxWidth: .infinity, alignment: .leading)

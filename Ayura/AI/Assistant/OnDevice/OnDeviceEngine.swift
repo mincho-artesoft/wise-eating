@@ -167,6 +167,7 @@ final class OnDeviceEngine: AssistantEngine {
         case .createRecipe, .createFood:
             let tool = step.intent == .createRecipe ? "create_recipe" : "create_food"
             let result = Self.object(await toolbox.call(tool, arguments: Self.args(["name": step.name ?? ""])))
+            if result["status"] as? String == "cancelled" { return .init(text: String(localized: "Cancelled. Nothing was changed.")) }
             if result["status"] as? String == "started" {
                 return .init(text: String(localized: "Creating it now. It will appear in the Generate tab."))
             }
@@ -177,6 +178,7 @@ final class OnDeviceEngine: AssistantEngine {
 
         case .mealPlan:
             let result = Self.object(await toolbox.call("create_meal_plan", arguments: Self.args(["days": step.days ?? 1])))
+            if result["status"] as? String == "cancelled" { return .init(text: String(localized: "Cancelled. Nothing was changed.")) }
             if result["status"] as? String == "started" {
                 return .init(text: String(localized: "Your plan is being made, checked against your constraints and allergies. It will appear in the Generate tab."))
             }

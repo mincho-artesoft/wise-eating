@@ -69,7 +69,7 @@ struct SelectedExerciseRowView: View {
             )
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(exercise.name)
+                Text(exercise.displayName)
                     .accessibilityIdentifier("training-exercise-row-\(exercise.name)")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(effectManager.currentGlobalAccentColor)

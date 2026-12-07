@@ -25,7 +25,7 @@ struct ExerciseRowEventView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(exercise.name)
+                    Text(exercise.displayName)
                         .font(.system(size: 10, weight: .bold)).lineLimit(1)
                         .foregroundColor(effectManager.currentGlobalAccentColor)
                     Spacer()

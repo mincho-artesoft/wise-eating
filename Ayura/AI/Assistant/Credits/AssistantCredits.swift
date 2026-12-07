@@ -9,8 +9,8 @@ enum AssistantCreditProductID {
     static let small = "ayurveda.asana.yoga.credits.small"
     static let large = "ayurveda.asana.yoga.credits.large"
     static let packs = [small, large]
-    /// The existing Premium plans also include monthly credits (server side).
-    static let subscriptionsWithCredits = [SubscriptionProductID.premium, SubscriptionProductID.premiumYearly]
+    /// All paid subscription plans include AI credits each period (server side).
+    static let subscriptionsWithCredits = SubscriptionProductID.all
 }
 
 /// Buys credit packs and reports every credit-bearing transaction to our
@@ -119,7 +119,7 @@ struct AssistantCreditsView: View {
                 } header: {
                     Text("Credit packs")
                 } footer: {
-                    Text("One-time purchases. The Premium plan also includes credits every month.")
+                    Text("One-time purchases. Paid plans also include monthly AI credits (No Ads: 100/mo, Advanced: 250/mo, Premium: 500/mo).")
                 }
 
                 if let message = store.message {
@@ -132,6 +132,91 @@ struct AssistantCreditsView: View {
                     Button { dismiss() } label: { Text("Close") }
                 }
             }
+            .task {
+                await store.load()
+                _ = try? await backend.refreshWallet()
+            }
+        }
+    }
+}
+
+/// Inline AI credit packs section shown directly in the Plans view.
+struct AssistantCreditsPurchasesSection: View {
+    @ObservedObject private var store = AssistantCreditsStore.shared
+    @ObservedObject private var backend = AssistantBackendClient.shared
+    @ObservedObject private var effectManager = EffectManager.shared
+
+    var body: some View {
+        if AssistantBackendClient.isOpenAIAvailable {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    Image(systemName: "sparkles")
+                        .font(.title3.weight(.semibold))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("AI Credits")
+                            .font(.title3.bold())
+                        Text("One-time packs for the online AI assistant")
+                            .font(.caption)
+                            .opacity(0.8)
+                    }
+                    Spacer()
+                    AssistantCreditsBadge(credits: backend.wallet?.exactCredits)
+                }
+
+                if store.packs.isEmpty {
+                    Text("Credit packs are loading or not available yet.")
+                        .font(.footnote)
+                        .opacity(0.75)
+                } else {
+                    VStack(spacing: 10) {
+                        ForEach(store.packs, id: \.id) { product in
+                            Button {
+                                Task { await store.buy(product) }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(product.displayName)
+                                            .font(.subheadline.weight(.semibold))
+                                        Text(product.description)
+                                            .font(.caption)
+                                            .opacity(0.8)
+                                            .multilineTextAlignment(.leading)
+                                    }
+                                    Spacer()
+                                    Text(product.displayPrice)
+                                        .font(.subheadline.weight(.bold))
+                                        .monospacedDigit()
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .foregroundColor(effectManager.isLightRowTextColor ? .black : .white)
+                                        .background(effectManager.currentGlobalAccentColor)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                }
+                                .padding(12)
+                                .glassCardStyle(cornerRadius: 14)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(store.isBuying)
+                            .opacity(store.isBuying ? 0.6 : 1.0)
+                        }
+                    }
+                }
+
+                if let message = store.message {
+                    Text(message)
+                        .font(.footnote.weight(.medium))
+                        .opacity(0.9)
+                }
+
+                Text("One-time purchases. Paid plans also include AI credits every month.")
+                    .font(.caption)
+                    .opacity(0.75)
+            }
+            .foregroundColor(effectManager.currentGlobalAccentColor)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .glassCardStyle(cornerRadius: 20)
             .task {
                 await store.load()
                 _ = try? await backend.refreshWallet()

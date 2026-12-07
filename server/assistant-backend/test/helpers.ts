@@ -17,7 +17,6 @@ export function baseEnv() {
   process.env.APPLE_BUNDLE_ID = BUNDLE_ID;
   process.env.APPLE_DEVICECHECK_KEY_ID = 'DCKEY12345';
   process.env.APPLE_DEVICECHECK_PRIVATE_KEY = deviceCheckKey;
-  process.env.APP_ATTEST_REQUIRED = 'false';
   process.env.DEVICECHECK_REQUIRED = 'false';
   process.env.ALLOW_UNVERIFIED_STOREKIT_JWS = 'true';
   process.env.CREDITS_PER_USD = '100';
