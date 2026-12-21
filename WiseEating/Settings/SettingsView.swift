@@ -16,6 +16,9 @@ struct SettingsView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 20) {
+                #if !targetEnvironment(macCatalyst)
+                AdPrivacyButton().padding(.horizontal)
+                #endif
                  Text("Appearance")
                     .font(.title2.bold())
                     .padding(.horizontal)

@@ -40,6 +40,7 @@ struct BannerAdView: UIViewRepresentable {
         private weak var nativeView: SimpleNativeAdView?
         private var adLoader: AdLoader?
         private var adUnitID: String = ""
+        private var generation = AdsConsentManager.shared.generation
         private var hasRequested = false
         private var lastFailedAt: Date?
 
@@ -53,6 +54,16 @@ struct BannerAdView: UIViewRepresentable {
         }
 
         func loadIfAllowed() {
+            if generation != AdsConsentManager.shared.generation {
+                generation = AdsConsentManager.shared.generation
+                adLoader?.delegate = nil
+                adLoader = nil
+                hasRequested = false
+                lastFailedAt = nil
+                nativeView?.isHidden = true
+                nativeView?.nativeAd = nil
+                Task { @MainActor in self.adsBool = false }
+            }
             let cooldownElapsed = lastFailedAt.map { Date().timeIntervalSince($0) >= 60 } ?? true
             guard !hasRequested,
                   cooldownElapsed,
@@ -77,7 +88,8 @@ struct BannerAdView: UIViewRepresentable {
         }
 
         func adLoader(_ adLoader: AdLoader, didReceive nativeAd: NativeAd) {
-            guard AdsConsentManager.shared.canRequestAds,
+            guard adLoader === self.adLoader, generation == AdsConsentManager.shared.generation,
+                  AdsConsentManager.shared.canRequestAds,
                   AdsConsentManager.shouldShowAds,
                   let nativeView else { return }
             nativeAd.rootViewController = UIApplication.shared.topMostViewController
@@ -89,6 +101,7 @@ struct BannerAdView: UIViewRepresentable {
         }
 
         func adLoader(_ adLoader: AdLoader, didFailToReceiveAdWithError error: Error) {
+            guard adLoader === self.adLoader, generation == AdsConsentManager.shared.generation else { return }
             lastFailedAt = Date()
             hasRequested = false
             withAnimation {

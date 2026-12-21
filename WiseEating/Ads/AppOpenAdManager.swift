@@ -23,6 +23,7 @@ class AppOpenAdManager: NSObject {
     }
     
     func reset() {
+        isLoadingAd = false
         appOpenAd = nil
         loadTime = nil
     }
@@ -36,11 +37,15 @@ class AppOpenAdManager: NSObject {
         guard !isLoadingAd && !isAdAvailable() else { return }
 
         isLoadingAd = true
-        defer { isLoadingAd = false }
+        let generation = AdsConsentManager.shared.generation
+        defer {
+            if generation == AdsConsentManager.shared.generation { isLoadingAd = false }
+        }
 
         do {
             let ad = try await AppOpenAd.load(with: adUnitID, request: Request())
-            guard AdsConsentManager.shouldShowAds,
+            guard generation == AdsConsentManager.shared.generation,
+                  AdsConsentManager.shouldShowAds,
                   AdsConsentManager.shared.canRequestAds else { return }
             appOpenAd = ad
             appOpenAd?.fullScreenContentDelegate = self

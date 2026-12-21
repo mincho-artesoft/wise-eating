@@ -30,9 +30,11 @@ struct WiseEatingApp: App {
     var body: some Scene {
         WindowGroup {
             RootLauncher(container: container)
-                .task {
-                    await AdsConsentManager.shared.prepareAds()
+                #if !targetEnvironment(macCatalyst)
+                .onChange(of: subscriptionManager.hasVerifiedAdAccess) { _, _ in
+                    Task { await AdsConsentManager.shared.subscriptionDidChange() }
                 }
+                #endif
                 .onChange(of: subscriptionManager.subscriptionStatus) { _, _ in
                     Task { await AdsConsentManager.shared.subscriptionDidChange() }
                 }
@@ -41,8 +43,8 @@ struct WiseEatingApp: App {
                     switch newPhase {
                     case .active:
                         ReviewManager.appLaunched()
-                        Task { await subscriptionManager.updatePurchasedStatus() }
                         Task { @MainActor in
+                            await subscriptionManager.updatePurchasedStatus()
                             await AdsConsentManager.shared.prepareAds()
                             let shouldShowAds = AdsConsentManager.shouldShowAds && AdsConsentManager.shared.canRequestAds
                             if isFirstAppLaunch {

@@ -32,6 +32,7 @@ final class InterstitialAdManager: NSObject {
     }
 
     func reset() {
+        isLoading = false
         interstitialAd = nil
     }
 
@@ -43,15 +44,20 @@ final class InterstitialAdManager: NSObject {
         }
         guard !isLoading, interstitialAd == nil else { return }
         isLoading = true
-        defer { isLoading = false }
+        let generation = AdsConsentManager.shared.generation
+        defer {
+            if generation == AdsConsentManager.shared.generation { isLoading = false }
+        }
         
         do {
             let ad = try await InterstitialAd.load(with: adUnitID, request: Request())
-            guard AdsConsentManager.shouldShowAds,
+            guard generation == AdsConsentManager.shared.generation,
+                  AdsConsentManager.shouldShowAds,
                   AdsConsentManager.shared.canRequestAds else { return }
             interstitialAd = ad
             interstitialAd?.fullScreenContentDelegate = self
         } catch {
+            guard generation == AdsConsentManager.shared.generation else { return }
             print("❌ [Interstitial] Error: \(error.localizedDescription)")
             interstitialAd = nil
         }

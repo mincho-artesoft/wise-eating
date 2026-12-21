@@ -58,6 +58,9 @@ struct PermissionDeniedView: View {
                 }
                 .padding(30)
                 .glassCardStyle(cornerRadius: 30)
+                #if !targetEnvironment(macCatalyst)
+                if case .calendar = type { AdPrivacyButton() }
+                #endif
                 
                 Spacer()
                 Spacer()

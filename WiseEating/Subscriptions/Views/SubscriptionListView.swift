@@ -67,6 +67,9 @@ struct SubscriptionListView: View {
                 .glassCardStyle(cornerRadius: 20)
                 
                 // 3. Links Section (Оправена за Mac Catalyst)
+                #if !targetEnvironment(macCatalyst)
+                AdPrivacyButton()
+                #endif
                 VStack(spacing: 16) {
                     HStack {
                         Button { Task { await manager.openManageSubscriptions() } } label: {

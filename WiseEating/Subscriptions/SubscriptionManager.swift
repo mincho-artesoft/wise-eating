@@ -59,6 +59,10 @@ class SubscriptionManager: ObservableObject {
     @Published var expirationDates: [String: Date] = [:]
     @Published var isLoading = false
 
+    #if !targetEnvironment(macCatalyst)
+    @Published private(set) var hasVerifiedAdAccess = false
+    #endif
+
     private var updatesTask: Task<Void, Never>?
     var hasActiveSubscription: Bool { !purchasedProductIDs.isEmpty }
 
@@ -191,6 +195,9 @@ class SubscriptionManager: ObservableObject {
 
     // MARK: - Entitlements
     func updatePurchasedStatus() async {
+        #if !targetEnvironment(macCatalyst)
+        var verified = true
+        #endif
         var activeIDs = Set<String>()
         var expiryDates = [String: Date]()
 
@@ -202,6 +209,9 @@ class SubscriptionManager: ObservableObject {
                     expiryDates[tx.productID] = expiry
                 }
             } catch {
+                #if !targetEnvironment(macCatalyst)
+                verified = false
+                #endif
                 print("Entitlement verification failed: \(error)")
             }
         }
@@ -215,10 +225,17 @@ class SubscriptionManager: ObservableObject {
         
         expiryDates = expiryDates.filter { activeIDs.contains($0.key) }
 
-        await MainActor.run {
-            self.purchasedProductIDs = activeIDs
-            self.expirationDates = expiryDates
+        #if !targetEnvironment(macCatalyst)
+        guard verified, !Task.isCancelled else {
+            hasVerifiedAdAccess = false
+            return
         }
+        #endif
+        self.purchasedProductIDs = activeIDs
+        self.expirationDates = expiryDates
+        #if !targetEnvironment(macCatalyst)
+        hasVerifiedAdAccess = true
+        #endif
     }
 
     private func register(transaction: StoreTransaction) {

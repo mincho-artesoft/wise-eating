@@ -538,6 +538,9 @@ struct ProfileWizardView: View {
     @ViewBuilder private var nameStep: some View {
         VStack(spacing: 20) {
             Spacer()
+            #if !targetEnvironment(macCatalyst)
+            if isInit { AdPrivacyButton() }
+            #endif
             StyledLabeledPicker(label: "Name", isRequired: true) {
                 ConfigurableTextField(
                     title: "",

@@ -1000,6 +1000,10 @@ struct RootView: View {
     // MARK: - Setup/Helpers
     private func checkPermissions() {
         Task {
+            #if !targetEnvironment(macCatalyst)
+            // Do not present UMP over a system permission alert.
+            defer { Task { await AdsConsentManager.shared.permissionsFinished() } }
+            #endif
             var calendarStatus = CalendarViewModel.shared.isCalendarAccessGranted()
             if !calendarStatus {
                 calendarStatus = await CalendarViewModel.shared.requestCalendarAccessIfNeeded()

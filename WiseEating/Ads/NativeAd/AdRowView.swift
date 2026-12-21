@@ -6,13 +6,22 @@ import GoogleMobileAds
 struct AdRowView: View {
     @ObservedObject private var subscriptionManager = SubscriptionManager.shared
     @ObservedObject private var adsConsent = AdsConsentManager.shared
+    var body: some View {
+        #if !targetEnvironment(macCatalyst)
+        if subscriptionManager.subscriptionStatus == .base && adsConsent.canRequestAds {
+            ActiveNativeAdRow().id(adsConsent.generation)
+        }
+        #endif
+    }
+}
+
+#if !targetEnvironment(macCatalyst)
+private struct ActiveNativeAdRow: View {
     @StateObject private var loader = NativeAdLoader()
     @State private var hasLoaded = false
     
     var body: some View {
-    #if !targetEnvironment(macCatalyst)
-        if subscriptionManager.subscriptionStatus == .base && adsConsent.canRequestAds {
-            VStack {
+        VStack {
                 // iOS логика
                 if let nativeAd = loader.nativeAd {
                     NativeAdViewWrapper(nativeAd: nativeAd)
@@ -32,13 +41,10 @@ struct AdRowView: View {
                 }
               
             }
-            .padding(.vertical, 4)
-        }
-    #endif
+        .padding(.vertical, 4)
     }
 }
 
-#if !targetEnvironment(macCatalyst)
 struct NativeAdViewWrapper: UIViewRepresentable {
     let nativeAd: NativeAd
     

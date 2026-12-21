@@ -28,6 +28,7 @@ final class RewardedAdManager: NSObject {
     }
 
     func reset() {
+        isLoading = false
         rewardedAd = nil
     }
 
@@ -39,11 +40,15 @@ final class RewardedAdManager: NSObject {
         }
         guard !isLoading, rewardedAd == nil else { return }
         isLoading = true
-        defer { isLoading = false }
+        let generation = AdsConsentManager.shared.generation
+        defer {
+            if generation == AdsConsentManager.shared.generation { isLoading = false }
+        }
 
         do {
             let ad = try await RewardedAd.load(with: adUnitID, request: Request())
-            guard AdsConsentManager.shouldShowAds,
+            guard generation == AdsConsentManager.shared.generation,
+                  AdsConsentManager.shouldShowAds,
                   AdsConsentManager.shared.canRequestAds else { return }
             rewardedAd = ad
             rewardedAd?.fullScreenContentDelegate = self
