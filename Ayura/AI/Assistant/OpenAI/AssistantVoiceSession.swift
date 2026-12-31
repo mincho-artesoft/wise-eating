@@ -21,6 +21,8 @@ final class AssistantVoiceSession: ObservableObject {
     private var tickTask: Task<Void, Never>?
     /// How often the app tells the server the microphone is still on.
     private static let tickSeconds: Double = 5
+    /// Louder than a quiet room after noise suppression, on the filter's scale (RMS x 6): about -54 dBFS.
+    private static let soundLevel: Float = 0.012
 
     init(backend: AssistantBackendClient = .shared) {
         self.backend = backend
@@ -42,8 +44,11 @@ final class AssistantVoiceSession: ObservableObject {
             socket.onEvent = { [weak self] event in self?.handle(event) }
             socket.connect(model: secret.model, clientSecret: secret.clientSecret, safetyIdentifier: secret.safetyIdentifier)
             let socket = self.socket
+            // A cough, a click or a knock never reaches the server: it would cut the reply off and answer it.
+            let gate = RealtimeVoiceGate(judge: RealtimeNoiseCheck.verdict) { data, _ in socket.appendAudio(data) }
             let sink: @Sendable (Data) -> Void = { data in
-                Task { @MainActor in socket.appendAudio(data) }
+                let level = RealtimeOwnVoiceFilter.level(data)
+                Task { @MainActor in gate.admit(data, level: level, isSound: level >= Self.soundLevel) }
             }
             try audio.start(onAudio: sink)
             audio.onInterruption = { [weak self] began in

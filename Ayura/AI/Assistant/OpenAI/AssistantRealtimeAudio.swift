@@ -15,6 +15,9 @@ final class AssistantRealtimeAudio {
     private let player = AVAudioPlayerNode()
     private let playbackFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 24_000, channels: 1, interleaved: false)!
     private var tapInstalled = false
+    /// Where the queued reply ends, in frames of the player: what it plays is taken out of the microphone.
+    private var playbackEnd: Int64 = 0
+    private let ownVoice = RealtimeOwnVoiceFilter()
     private var observers: [NSObjectProtocol] = []
     /// Called when the system interrupts audio (a call, Siri) and when it ends.
     var onInterruption: ((Bool) -> Void)?
@@ -39,7 +42,8 @@ final class AssistantRealtimeAudio {
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioError.microphoneUnavailable }
         input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 2_400, format: format, block: Self.tap(onAudio))
+        ownVoice.reset(expectedGain: Self.expectedOwnVoiceGain)
+        input.installTap(onBus: 0, bufferSize: 2_400, format: format, block: Self.tap(ownVoice, onAudio))
         tapInstalled = true
 
         engine.prepare()
@@ -56,6 +60,8 @@ final class AssistantRealtimeAudio {
             tapInstalled = false
         }
         player.stop()
+        playbackEnd = 0
+        ownVoice.stopped(at: RealtimeOwnVoiceFilter.now)
         engine.stop()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -70,13 +76,32 @@ final class AssistantRealtimeAudio {
             dst.update(from: src, count: Int(frames))
         }
         if engine.isRunning, !player.isPlaying { player.play() }
+        let now = playbackPosition()
+        let start = max(playbackEnd, now.frame)
+        playbackEnd = start + Int64(frames)
+        ownVoice.willPlay(data, at: now.host + Double(start - now.frame) / RealtimeOwnVoiceFilter.sampleRate)
         player.scheduleBuffer(buffer, completionHandler: nil)
     }
 
     /// Barge-in: the person started speaking, so the queued reply is dropped.
     func flushPlayback() {
         player.stop()
+        playbackEnd = 0
+        ownVoice.stopped(at: RealtimeOwnVoiceFilter.now)
         if engine.isRunning { player.play() }
+    }
+
+    private func playbackPosition() -> (frame: Int64, host: Double) {
+        guard let render = player.lastRenderTime, render.isHostTimeValid,
+              let time = player.playerTime(forNodeTime: render), time.sampleRate > 0 else { return (0, RealtimeOwnVoiceFilter.now) }
+        return (max(0, Int64(Double(time.sampleTime) * RealtimeOwnVoiceFilter.sampleRate / time.sampleRate)), AVAudioTime.seconds(forHostTime: render.hostTime))
+    }
+
+    /// Echo cancellation has been over the sound of the phone's own loudspeaker. Of any other output it is not known
+    /// how loud the reply comes back, or whether it does.
+    nonisolated private static var expectedOwnVoiceGain: Float? {
+        AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
+            ? RealtimeOwnVoiceFilter.cancelledGain : nil
     }
 
     private func observe() {
@@ -86,14 +111,23 @@ final class AssistantRealtimeAudio {
             let began = raw == AVAudioSession.InterruptionType.began.rawValue
             MainActor.assumeIsolated { self?.onInterruption?(began) }
         })
+        let ownVoice = ownVoice
+        observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { _ in
+            ownVoice.reset(expectedGain: Self.expectedOwnVoiceGain)
+        })
         observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.onInterruption?(true) }
         })
     }
 
-    nonisolated private static func tap(_ onAudio: @escaping @Sendable (Data) -> Void) -> AVAudioNodeTapBlock {
-        { buffer, _ in
-            if let data = convert(buffer) { onAudio(data) }
+    nonisolated private static func tap(_ ownVoice: RealtimeOwnVoiceFilter, _ onAudio: @escaping @Sendable (Data) -> Void) -> AVAudioNodeTapBlock {
+        { buffer, when in
+            guard let data = convert(buffer) else { return }
+            let captured = when.isHostTimeValid
+                ? AVAudioTime.seconds(forHostTime: when.hostTime)
+                : RealtimeOwnVoiceFilter.now - Double(buffer.frameLength) / buffer.format.sampleRate
+            let cleaned = ownVoice.filter(data, at: captured)
+            if !cleaned.isEmpty { onAudio(cleaned) }
         }
     }
 
