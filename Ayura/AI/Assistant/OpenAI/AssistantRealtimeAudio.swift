@@ -121,8 +121,9 @@ final class AssistantRealtimeAudio {
     }
 
     nonisolated private static func tap(_ ownVoice: RealtimeOwnVoiceFilter, _ onAudio: @escaping @Sendable (Data) -> Void) -> AVAudioNodeTapBlock {
-        { buffer, when in
-            guard let data = convert(buffer) else { return }
+        let converter = PCM16Converter()
+        return { buffer, when in
+            guard let data = converter.convert(buffer) else { return }
             let captured = when.isHostTimeValid
                 ? AVAudioTime.seconds(forHostTime: when.hostTime)
                 : RealtimeOwnVoiceFilter.now - Double(buffer.frameLength) / buffer.format.sampleRate
@@ -130,13 +131,19 @@ final class AssistantRealtimeAudio {
             if !cleaned.isEmpty { onAudio(cleaned) }
         }
     }
+}
 
-    /// Any input format to PCM16 mono 24 kHz (from `RealtimePCM16AudioConverter`).
-    nonisolated static func convert(_ buffer: AVAudioPCMBuffer) -> Data? {
-        guard let out = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 24_000, channels: 1, interleaved: false),
-              let converter = AVAudioConverter(from: buffer.format, to: out) else { return nil }
-        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * out.sampleRate / buffer.format.sampleRate) + 32
-        guard let result = AVAudioPCMBuffer(pcmFormat: out, frameCapacity: capacity) else { return nil }
+/// Any input format to PCM16 mono 24 kHz (from `RealtimePCM16AudioConverter`). One for the whole recording:
+/// a new converter for every buffer loses the samples it still holds, which shortens the sound and raises its pitch.
+nonisolated final class PCM16Converter: @unchecked Sendable {
+    private let output = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 24_000, channels: 1, interleaved: false)!
+    private var converter: AVAudioConverter?
+
+    func convert(_ buffer: AVAudioPCMBuffer) -> Data? {
+        if converter?.inputFormat != buffer.format { converter = AVAudioConverter(from: buffer.format, to: output) }
+        guard let converter else { return nil }
+        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * output.sampleRate / buffer.format.sampleRate) + 32
+        guard let result = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: capacity) else { return nil }
         var provided = false
         var error: NSError?
         converter.convert(to: result, error: &error) { _, status in
